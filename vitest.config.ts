@@ -9,6 +9,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
+          RESEND_API_KEY: "test-resend-binding",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },

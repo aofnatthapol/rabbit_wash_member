@@ -3,7 +3,11 @@ import api from "./api";
 
 class ApiRuntime extends DurableObject<Env> {
   fetch(request: Request) {
-    return api.fetch(request, this.env);
+    return api.fetch(request, this.env, {
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
+      passThroughOnException() {},
+      props: this.ctx.props,
+    });
   }
 }
 

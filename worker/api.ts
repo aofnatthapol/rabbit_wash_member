@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { loginSchema, registrationSchema } from "../shared/account";
+import accountEmail, { deliverAccountEmail } from "./account-email";
 import accounts from "./account-routes";
 import { createAuth, registerMember } from "./auth";
 import { readJson } from "./http";
@@ -48,6 +49,7 @@ app.post("/api/auth/register", async (c) => {
     }
     throw error;
   }
+  c.executionCtx.waitUntil(deliverAccountEmail(c.env, input.data.email, "verify"));
   return c.json({ registered: true }, 201);
 });
 
@@ -111,6 +113,7 @@ app.post("/api/auth/logout", async (c) => {
 app.route("/api", accounts);
 app.route("/api", points);
 app.route("/api", passwords);
+app.route("/api", accountEmail);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 app.onError((_error, c) => {

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import { loginSchema, registrationSchema, type AccountRole } from "../shared/account";
+import { ShopContact } from "./account-email";
 import { ApiError, json, request } from "./api";
 
 export function accountPath(role: AccountRole) {
@@ -83,7 +84,7 @@ export function AccountForm({ signup }: { signup: boolean }) {
       </div>
       <section className="form-panel" aria-labelledby="account-heading">
         <h1 id="account-heading">{signup ? "สมัครสมาชิก" : "เข้าสู่ระบบ"}</h1>
-        {justRegistered && <p role="status" className="notice">สมัครสมาชิกสำเร็จแล้ว เข้าสู่ระบบเพื่อดูรหัสสมาชิกของคุณ</p>}
+        {justRegistered && <p role="status" className="notice">สมัครสมาชิกสำเร็จแล้ว กรุณาตรวจอีเมลเพื่อยืนยันบัญชี</p>}
         {passwordChanged && <p role="status" className="notice">เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่</p>}
         <form onSubmit={submit} noValidate aria-busy={pending}>
           <fieldset disabled={pending}>
@@ -118,6 +119,8 @@ export function AccountForm({ signup }: { signup: boolean }) {
         <p className="account-link">
           {signup ? "มีบัญชีแล้ว" : "ยังไม่มีบัญชี"} <a href={signup ? "/login" : "/signup"}>{signup ? "เข้าสู่ระบบ" : "สมัครสมาชิก"}</a>
         </p>
+        {!signup && <p className="account-link"><a href="/forgot-password">ลืมรหัสผ่าน</a> · <a href="/verify-email">ขออีเมลยืนยัน</a></p>}
+        <ShopContact />
       </section>
     </main>
   );

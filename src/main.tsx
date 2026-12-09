@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/noto-sans-thai";
 import { AccountForm } from "./account-form";
+import { AccountEmailForm } from "./account-email";
 import { Portal } from "./portal";
 import "./style.css";
 
@@ -19,6 +20,18 @@ switch (path) {
   case "/login":
     page = <AccountForm signup={path === "/signup"} />;
     break;
+  case "/forgot-password":
+    page = <AccountEmailForm purpose="reset" token={null} />;
+    break;
+  case "/verify-email":
+  case "/reset-password": {
+    const fragment = location.hash.slice(1);
+    const token = fragment || path === "/reset-password"
+      ? new URLSearchParams(fragment).get("token") ?? "" : null;
+    if (fragment) history.replaceState(null, "", location.pathname);
+    page = <AccountEmailForm purpose={path === "/verify-email" ? "verify" : "reset"} token={token} />;
+    break;
+  }
   default:
     page = <main className="portal-content"><h1>ไม่พบหน้านี้</h1><a href="/login">กลับไปหน้าเข้าสู่ระบบ</a></main>;
 }

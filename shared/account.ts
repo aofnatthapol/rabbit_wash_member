@@ -28,6 +28,17 @@ export const loginSchema = z.object({
   password: z.string().min(1, "กรอกรหัสผ่าน").max(128, "รหัสผ่านยาวเกินไป"),
 }).strict();
 
+const accountEmailToken = z.string().regex(/^[0-9a-f]{64}$/);
+export const accountEmailRequestSchema = z.strictObject({ email: emailSchema });
+export const emailVerificationSchema = z.strictObject({ token: accountEmailToken });
+export const passwordResetSchema = z.strictObject({
+  token: accountEmailToken,
+  newPassword: passwordSchema,
+  confirmPassword: z.string().max(128),
+}).refine((input) => input.newPassword === input.confirmPassword, {
+  path: ["confirmPassword"], message: "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน",
+});
+
 export const passwordChangeSchema = z.strictObject({
   currentPassword: z.string().min(1, "กรอกรหัสผ่านปัจจุบัน").max(128),
   newPassword: passwordSchema,
