@@ -1,0 +1,26 @@
+import { DurableObject } from "cloudflare:workers";
+import api from "./api";
+
+class ApiRuntime extends DurableObject<Env> {
+  fetch(request: Request) {
+    return api.fetch(request, this.env);
+  }
+}
+
+// Keep the deployed SQLite namespace identity and migration tag when updating its code.
+export { ApiRuntime as PasswordHasher };
+
+export default {
+  async fetch(request, env) {
+    const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+    let bucket = 0;
+    for (const character of ip) bucket = ((bucket * 31) + character.charCodeAt(0)) >>> 0;
+    const runtime = env.API_RUNTIME.getByName("api-" + (bucket % 8), { locationHint: "apac" });
+    try {
+      return await runtime.fetch(request);
+    } catch {
+      console.error({ event: "api_runtime_unavailable" });
+      return Response.json({ error: "service_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  },
+} satisfies ExportedHandler<Env>;
