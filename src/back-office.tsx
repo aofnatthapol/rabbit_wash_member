@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { pointKinds, pointRequest, REWARD_COST, REWARD_NAME, type PointEntry, type PointRequest } from "../shared/points";
-import { ApiError, json, request } from "./api";
+import { ApiError, json, request, requestWithStatus } from "./api";
 
 type Member = { id: string; memberCode: string; points: number; active: number };
 type Page<Row, Cursor = string> = { items: Row[]; nextCursor: Cursor | null };
@@ -16,7 +16,8 @@ const timestamp = new Intl.DateTimeFormat("th-TH", {
 function errorMessage(error: unknown) {
   if (error instanceof ApiError) {
     if (error.status === 401) location.replace("/login");
-    if (error.code === "duplicate_service") return "เลขอ้างอิงนี้ถูกบันทึกสำหรับบริการเดียวกันแล้ว";
+    if (error.code === "duplicate_service") return "เลขอ้างอิงนี้ถูกบันทึกสำหรับบริการเดียวกันแล้ว กรุณาตรวจประวัติก่อนทำรายการอีกครั้ง";
+    if (error.code === "idempotency_conflict") return "คำขอนี้ใช้รหัสเดียวกับรายการที่มีข้อมูลต่างกัน กรุณาตรวจประวัติก่อนทำรายการอีกครั้ง";
     if (error.code === "already_reversed") return "รายการนี้ถูกกลับไปแล้ว";
     if (error.status === 409) return "ทำรายการไม่ได้ กรุณาตรวจยอดและสถานะล่าสุดก่อนยืนยันอีกครั้ง";
     if (error.status === 400) return "กรุณาตรวจข้อมูลที่กรอก";
@@ -173,9 +174,11 @@ function MemberPoints({ code, admin }: { code: string; admin: boolean }) {
       storageKey = "rabbit-point:" + Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join("");
       const key = sessionStorage.getItem(storageKey) ?? crypto.randomUUID();
       sessionStorage.setItem(storageKey, key);
-      await request(path + "/transactions", json("POST", { ...draft, key }));
+      const { status } = await requestWithStatus(path + "/transactions", json("POST", { ...draft, key }));
       sessionStorage.removeItem(storageKey);
-      setMessage("บันทึก" + labels[draft.kind] + "แล้ว");
+      setMessage(status === 200
+        ? "รายการนี้ถูกบันทึกไว้แล้ว ยอดแต้มไม่เปลี่ยนจากการส่งซ้ำ"
+        : "บันทึก" + labels[draft.kind] + "แล้ว");
       setDraft(undefined);
       setRevision((value) => value + 1);
     } catch (error) {

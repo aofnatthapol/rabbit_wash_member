@@ -5,6 +5,11 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const { body } = await requestWithStatus<T>(path, init);
+  return body;
+}
+
+export async function requestWithStatus<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T }> {
   const response = await fetch(path, init);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -12,7 +17,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ? body.error : undefined;
     throw new ApiError(response.status, code);
   }
-  return response.json() as Promise<T>;
+  const body: T = await response.json();
+  return { status: response.status, body };
 }
 
 export function json(method: "POST" | "PATCH", data: object): RequestInit {
