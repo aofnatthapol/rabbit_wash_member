@@ -5,7 +5,7 @@ import { ShopContact, useAccountEmailStatus } from "./account-email";
 import { ApiError, json, request } from "../api";
 
 export function accountPath(role: AccountRole) {
-  return role === "member" ? "/member" : "/back-office";
+  return role === "member" ? "/member" : "/dashboard";
 }
 
 export type Session = { user: { id: string; role: AccountRole; emailVerified: boolean } };

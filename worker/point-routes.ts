@@ -31,8 +31,11 @@ router.get("/member/history", requireRole("member"), async (c) => {
 });
 
 router.get("/staff/dashboard", staff, async (c) => {
-  const summary = await c.env.DB.prepare("SELECT (SELECT count(*) FROM members) AS members, contact FROM settings WHERE id = 1")
-    .first<{ members: number; contact: string }>();
+  const summary = await c.env.DB.prepare(`
+    SELECT (SELECT count(*) FROM members) AS members,
+      (SELECT count(*) FROM members m JOIN users u ON u.id = m.user_id WHERE u.active = 1) AS activeMembers,
+      contact FROM settings WHERE id = 1
+  `).first<{ members: number; activeMembers: number; contact: string }>();
   return c.json(summary);
 });
 

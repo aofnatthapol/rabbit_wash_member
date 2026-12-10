@@ -1,23 +1,24 @@
 import { useEffect, useState } from "react";
-import { Clock3, LayoutGrid, LogOut, Settings2, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { accountPath, type Session } from "./account/account-form";
 import { ApiError, json, request } from "./api";
 import { BackOffice } from "./loyalty/back-office";
-import { MemberAccount, PasswordChange } from "./loyalty/member";
+import { MemberArea } from "./loyalty/member";
+import { dashboardPages, memberPages, type PortalRoute } from "./portal-routes";
 
-export function Portal({ memberArea }: { memberArea: boolean }) {
+export function Portal({ route }: { route: PortalRoute }) {
+  const memberArea = route.area === "member";
   const loginPath = memberArea ? "/customer" : "/login";
   const [session, setSession] = useState<Session>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
-  const [area, setArea] = useState<"members" | "settings" | "account">("members");
 
   useEffect(() => {
     const controller = new AbortController();
     void request<Session>("/api/auth/session", { signal: controller.signal }).then((data) => {
       const target = accountPath(data.user.role);
-      if (target !== (memberArea ? "/member" : "/back-office")) location.replace(target);
+      if (target !== (memberArea ? "/member" : "/dashboard")) location.replace(target);
       else setSession(data);
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
@@ -55,20 +56,22 @@ export function Portal({ memberArea }: { memberArea: boolean }) {
     <LogOut size={17} aria-hidden="true" /><span>{signingOut ? "กำลังออกจากระบบ…" : "ออกจากระบบ"}</span>
   </button>;
   const logoutNotice = logoutFailed && <p role="alert" className="notice error">ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง</p>;
+  const navigation = <nav className="portal-navigation" aria-label={memberArea ? "เมนูสมาชิก" : "เมนูร้านค้า"}>
+    {(memberArea ? memberPages : dashboardPages).map(({ path, label, icon: Icon }) =>
+      <a key={path} href={path} aria-current={path === route.path ? "page" : undefined}>
+        <Icon size={19} aria-hidden="true" /><span>{label}</span>
+      </a>)}
+  </nav>;
 
-  if (memberArea) return <div className="app-shell member-shell">
+  if (route.area === "member") return <div className="app-shell member-shell">
     <header className="member-topbar"><div>{brand}{signOut}</div></header>
     <main className="member-content">
       {logoutNotice}
       <div className="member-title">
-        <h1>บัญชีสมาชิก</h1>
-        <nav className="member-navigation" aria-label="เมนูสมาชิก">
-          <a href="#member-rewards"><LayoutGrid size={16} aria-hidden="true" />แต้มและรางวัล</a>
-          <a href="#member-history"><Clock3 size={16} aria-hidden="true" />ประวัติ</a>
-          <a href="#member-profile"><UserRound size={16} aria-hidden="true" />บัญชี</a>
-        </nav>
+        <h1>{route.title}</h1>
+        {navigation}
       </div>
-      <MemberAccount />
+      <MemberArea page={route.page} />
     </main>
   </div>;
 
@@ -76,31 +79,18 @@ export function Portal({ memberArea }: { memberArea: boolean }) {
   return <div className="app-shell staff-shell">
     <aside className="staff-sidebar">
       {brand}
-      <nav aria-label="เมนูหลังบ้าน">
-        <button type="button" aria-pressed={area === "members"} onClick={() => setArea("members")}>
-          <UsersRound size={19} aria-hidden="true" />สมาชิกและแต้ม
-        </button>
-        {admin && <button type="button" aria-pressed={area === "settings"} onClick={() => setArea("settings")}>
-          <Settings2 size={19} aria-hidden="true" />ตั้งค่าร้าน
-        </button>}
-        <button type="button" aria-pressed={area === "account"} onClick={() => setArea("account")}>
-          <UserRound size={19} aria-hidden="true" />บัญชีของฉัน
-        </button>
-      </nav>
+      {navigation}
     </aside>
     <main className="staff-content">
       <header className="staff-title">
         <div>
           <p className="staff-role"><ShieldCheck size={15} aria-hidden="true" />{admin ? "ผู้ดูแลระบบ" : "พนักงาน"}</p>
-          <h1>{area === "members" ? "สมาชิกและแต้ม" : area === "settings" ? "ตั้งค่าร้าน" : "บัญชีของฉัน"}</h1>
+          <h1>{route.title}</h1>
         </div>
         {signOut}
       </header>
       {logoutNotice}
-      <div hidden={area === "account"}>
-        <BackOffice admin={admin} area={area === "settings" ? "settings" : "members"} accounts={<AdminAccounts />} />
-      </div>
-      {area === "account" && <div className="staff-account"><PasswordChange shop /></div>}
+      <BackOffice admin={admin} area={route.page} accounts={<AdminAccounts />} />
     </main>
   </div>;
 }

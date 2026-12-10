@@ -3,17 +3,20 @@ import "@fontsource-variable/noto-sans-thai";
 import { AccountForm } from "./account/account-form";
 import { AccountEmailForm } from "./account/account-email";
 import { Portal } from "./portal";
+import { findPortalRoute } from "./portal-routes";
 import "./style.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 
 const path = location.pathname.replace(/\/$/, "") || "/";
+const portal = findPortalRoute(path);
 let page;
-switch (path) {
-  case "/member":
+if (portal) {
+  page = <Portal route={portal} />;
+} else switch (path) {
   case "/back-office":
-    page = <Portal memberArea={path === "/member"} />;
+    location.replace("/dashboard" + location.search);
     break;
   case "/":
   case "/login":

@@ -1,0 +1,31 @@
+import { Clock3, Gift, IdCard, LayoutGrid, Settings2, UserRound, UsersRound } from "lucide-react";
+
+export const memberPages = [
+  { page: "card", path: "/member", label: "บัตรสมาชิก", title: "บัตรสมาชิก", icon: IdCard },
+  { page: "history", path: "/member/history", label: "ประวัติ", title: "ประวัติการใช้บริการ", icon: Clock3 },
+  { page: "rewards", path: "/member/rewards", label: "รางวัล", title: "รางวัลของฉัน", icon: Gift },
+  { page: "account", path: "/member/account", label: "บัญชี", title: "ข้อมูลบัญชี", icon: UserRound },
+  { page: "settings", path: "/member/settings", label: "ตั้งค่า", title: "ตั้งค่า", icon: Settings2 },
+] as const;
+
+export const dashboardPages = [
+  { page: "overview", path: "/dashboard", label: "ภาพรวม", title: "ภาพรวมร้าน", icon: LayoutGrid },
+  { page: "members", path: "/dashboard/members", label: "สมาชิก", title: "สมาชิกและแต้ม", icon: UsersRound },
+  { page: "history", path: "/dashboard/history", label: "ประวัติ", title: "ประวัติรายการแต้ม", icon: Clock3 },
+  { page: "rewards", path: "/dashboard/rewards", label: "รางวัล", title: "แลกรางวัล", icon: Gift },
+  { page: "account", path: "/dashboard/account", label: "บัญชี", title: "บัญชีหลังร้าน", icon: UserRound },
+  { page: "settings", path: "/dashboard/settings", label: "ตั้งค่า", title: "ตั้งค่าร้าน", icon: Settings2 },
+] as const;
+
+type MemberRoute = (typeof memberPages)[number];
+type DashboardRoute = (typeof dashboardPages)[number];
+export type PortalRoute = ({ area: "member" } & MemberRoute) | ({ area: "dashboard" } & DashboardRoute);
+export type DashboardPage = DashboardRoute["page"];
+export type MemberPage = MemberRoute["page"];
+
+export function findPortalRoute(path: string): PortalRoute | undefined {
+  const member = memberPages.find((route) => route.path === path);
+  if (member) return { area: "member", ...member };
+  const dashboard = dashboardPages.find((route) => route.path === path);
+  if (dashboard) return { area: "dashboard", ...dashboard };
+}
