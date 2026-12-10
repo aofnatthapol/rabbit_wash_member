@@ -18,7 +18,7 @@
     "admin:bootstrap:remote": "node scripts/bootstrap-admin.ts --remote-config"
   },
   "dependencies": {
-    "@fontsource-variable/noto-sans-thai": "^5.3.1",
+    "@fontsource/ibm-plex-sans-thai": "5.3.1",
     "better-auth": "~1.7.30",
     "hono": "^4.0.0",
     "lucide-react": "^1.89.0",

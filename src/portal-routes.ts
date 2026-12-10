@@ -27,7 +27,8 @@ export const dashboardSettings = [
 ] as const;
 
 type MemberRoute = (typeof memberPages)[number] | (typeof memberSettings)[number];
-type DashboardRoute = (typeof dashboardPages)[number] | (typeof dashboardSettings)[number];
+const manageRewards = { page: "manage-rewards", path: "/dashboard/rewards/manage", title: "จัดการรางวัล" } as const;
+type DashboardRoute = (typeof dashboardPages)[number] | (typeof dashboardSettings)[number] | typeof manageRewards;
 export type PortalRoute = ({ area: "member" } & MemberRoute) | ({ area: "dashboard" } & DashboardRoute);
 export type DashboardPage = DashboardRoute["page"];
 export type MemberPage = MemberRoute["page"];
@@ -35,6 +36,6 @@ export type MemberPage = MemberRoute["page"];
 export function findPortalRoute(path: string): PortalRoute | undefined {
   const member = [...memberPages, ...memberSettings].find((route) => route.path === path);
   if (member) return { area: "member", ...member };
-  const dashboard = [...dashboardPages, ...dashboardSettings].find((route) => route.path === path);
+  const dashboard = [...dashboardPages, ...dashboardSettings, manageRewards].find((route) => route.path === path);
   if (dashboard) return { area: "dashboard", ...dashboard };
 }

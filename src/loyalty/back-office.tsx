@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDownUp, ArrowRight, ArrowUpRight, ClipboardList, Clock3, Copy, Gift, Link2, QrCode, Search, UserRoundCheck, UserRoundSearch, UsersRound } from "lucide-react";
-import { memberCodeSchema, pointKinds, pointRequest, REWARD_COST, REWARD_NAME, type PointEntry, type PointRequest } from "../../shared/points";
+import { ArrowDownUp, ArrowRight, ArrowUpRight, ClipboardList, Clock3, Copy, Gift, Link2, PackagePlus, QrCode, Search, UserRoundCheck, UserRoundSearch, UsersRound } from "lucide-react";
+import { memberCodeSchema, pointKinds, pointRequest, type PointEntry, type PointRequest, type Reward } from "../../shared/points";
 import { ApiError, json, request, requestWithStatus } from "../api";
 import type { DashboardPage } from "../portal-routes";
 import { PasswordChange } from "./member";
+import { RewardManagement } from "./reward-management";
 
 type Member = { id: string; memberCode: string; points: number; active: number };
 type Page<Row, Cursor = string> = { items: Row[]; nextCursor: Cursor | null };
@@ -34,6 +35,8 @@ export function BackOffice({ admin, area, accounts }: { admin: boolean; area: Ex
   if (area === "account") return <DashboardAccounts admin={admin} accounts={accounts} />;
   if (area === "password") return <div className="portal-form-page"><PasswordChange shop /></div>;
   if (area === "overview" || area === "shop-contact") return <DashboardSummary page={area} admin={admin} />;
+  if (area === "manage-rewards") return admin ? <RewardManagement /> :
+    <p className="notice error" role="alert">หน้านี้สำหรับเจ้าของร้าน</p>;
   return <LoyaltyWorkspace admin={admin} page={area} />;
 }
 
@@ -71,8 +74,9 @@ function DashboardSummary({ page, admin }: { page: "overview" | "shop-contact"; 
       </div> : summaryState}
       <div className="dashboard-shortcuts">
         <a href="/dashboard/members" className="card"><UsersRound size={20} aria-hidden="true" />ค้นหาสมาชิกและให้แต้ม<ArrowRight size={17} aria-hidden="true" /></a>
-        <a href="/dashboard/rewards" className="card"><Gift size={20} aria-hidden="true" />แลกซักฟรี<ArrowRight size={17} aria-hidden="true" /></a>
+        <a href="/dashboard/rewards" className="card"><Gift size={20} aria-hidden="true" />แลกรางวัล<ArrowRight size={17} aria-hidden="true" /></a>
         <a href="/dashboard/history" className="card"><Clock3 size={20} aria-hidden="true" />ดูประวัติแต้ม<ArrowRight size={17} aria-hidden="true" /></a>
+        {admin && <a href="/dashboard/rewards/manage" className="card"><PackagePlus size={20} aria-hidden="true" />จัดการรางวัล<ArrowRight size={17} aria-hidden="true" /></a>}
       </div>
       <CustomerLink />
     </div>
@@ -94,16 +98,21 @@ function DashboardAccounts({ admin, accounts }: { admin: boolean; accounts: Reac
 function LoyaltyWorkspace({ admin, page }: { admin: boolean; page: LoyaltyPage }) {
   const [selected, setSelected] = useState(() => memberCodeSchema.safeParse(new URLSearchParams(location.search).get("member")).data ?? "");
   const guidance = { members: "เลือกสมาชิกเพื่อบันทึกแต้ม", history: "เลือกสมาชิกเพื่อดูประวัติ", rewards: "เลือกสมาชิกเพื่อแลกรางวัล" };
-  return <div className="loyalty-layout">
-    <Directory selected={selected} onSelect={setSelected} awardPoints={page === "members"} />
-    {selected ? <MemberPoints key={selected} code={selected} admin={admin} page={page} /> : <section className="card member-workspace">
-      <h2 className="app-section-title"><ClipboardList size={20} aria-hidden="true" />รายการแต้ม</h2>
-      <div className="app-empty">
-        <span className="app-icon"><UserRoundSearch size={25} aria-hidden="true" /></span>
-        <strong>{guidance[page]}</strong>
-      </div>
-    </section>}
-  </div>;
+  return <>
+    {admin && page === "rewards" && <div className="mb-4">
+      <a href="/dashboard/rewards/manage" className="button secondary"><PackagePlus size={18} aria-hidden="true" />จัดการรางวัล</a>
+    </div>}
+    <div className="loyalty-layout">
+      <Directory selected={selected} onSelect={setSelected} awardPoints={page === "members"} />
+      {selected ? <MemberPoints key={selected} code={selected} admin={admin} page={page} /> : <section className="card member-workspace">
+        <h2 className="app-section-title"><ClipboardList size={20} aria-hidden="true" />รายการแต้ม</h2>
+        <div className="app-empty">
+          <span className="app-icon"><UserRoundSearch size={25} aria-hidden="true" /></span>
+          <strong>{guidance[page]}</strong>
+        </div>
+      </section>}
+    </div>
+  </>;
 }
 
 function CustomerLink() {
@@ -230,6 +239,7 @@ function MemberPoints({ code, admin, page }: { code: string; admin: boolean; pag
   const path = "/api/staff/loyalty/" + code;
   const [member, setMember] = useState<Member>();
   const [history, setHistory] = useState<Page<PointEntry, number>>();
+  const [rewards, setRewards] = useState<Reward[]>();
   const [kind, setKind] = useState("");
   const [revision, setRevision] = useState(0);
   const [draft, setDraft] = useState<Draft>();
@@ -241,6 +251,7 @@ function MemberPoints({ code, admin, page }: { code: string; admin: boolean; pag
   const heading = useRef<HTMLHeadingElement>(null);
   const confirmHeading = useRef<HTMLHeadingElement>(null);
   const historyPath = page === "history" ? path + "/history?" + new URLSearchParams(kind ? { kind } : {}) : "";
+  const draftReward = draft?.kind === "redeem" ? rewards?.find((reward) => reward.id === draft.rewardId) : undefined;
 
   useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => { if (draft) confirmHeading.current?.focus(); }, [draft]);
@@ -248,11 +259,12 @@ function MemberPoints({ code, admin, page }: { code: string; admin: boolean; pag
   useEffect(() => {
     const controller = new AbortController();
     void Promise.all([request<Member>(path, { signal: controller.signal }),
-      historyPath ? request<Page<PointEntry, number>>(historyPath, { signal: controller.signal }) : undefined])
-      .then(([details, entries]) => { setMember(details); setHistory(entries); setLoadingError(""); })
+      historyPath ? request<Page<PointEntry, number>>(historyPath, { signal: controller.signal }) : undefined,
+      page === "rewards" ? request<{ items: Reward[] }>("/api/rewards", { signal: controller.signal }) : undefined])
+      .then(([details, entries, catalog]) => { setMember(details); setHistory(entries); setRewards(catalog?.items); setLoadingError(""); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setLoadingError(errorMessage(error)); });
     return () => controller.abort();
-  }, [path, historyPath, revision]);
+  }, [path, historyPath, page, revision]);
 
   function confirm(next: Draft) {
     const parsed = pointRequest.safeParse({ ...next, key: crypto.randomUUID() });
@@ -319,13 +331,13 @@ function MemberPoints({ code, admin, page }: { code: string; admin: boolean; pag
       </nav>
       {draft ? <div className="notice confirmation" role="group" aria-labelledby="confirm-points">
         <h3 id="confirm-points" ref={confirmHeading} tabIndex={-1}>ยืนยัน{labels[draft.kind]}</h3>
-        {draft.kind === "redeem" && <p>{REWARD_NAME} ที่ร้านครั้งนี้ · ก่อนแลก {draft.expectedBalance} แต้ม · หลังแลก {draft.expectedBalance - REWARD_COST} แต้ม</p>}
+        {draft.kind === "redeem" && draftReward && <p>{draftReward.name} · ใช้ {draftReward.cost} แต้ม · ก่อนแลก {draft.expectedBalance} แต้ม · หลังแลก {draft.expectedBalance - draftReward.cost} แต้ม</p>}
         {draft.kind === "earn" && <p>{[draft.wash && "ซัก", draft.dry && "อบ"].filter(Boolean).join(" และ ")} · เพิ่ม {Number(draft.wash) + Number(draft.dry)} แต้ม</p>}
         {draft.kind === "adjust" && <p>เปลี่ยน {draft.delta} แต้ม · {draft.reason}</p>}
         {draft.kind === "reverse" && <p>รายการ {draft.transactionId} · {draft.reason}</p>}
         <div className="actions"><button type="button" className="button" disabled={pending} onClick={() => void apply()}>{pending ? "กำลังบันทึก…" : "ยืนยันรายการ"}</button>
           <button type="button" className="button secondary" disabled={pending} onClick={() => { setDraft(undefined); heading.current?.focus(); }}>ยกเลิก</button></div>
-      </div> : page !== "history" && <PointForms member={member} redeem={page === "rewards"} admin={admin} disabled={pending || !!loadingError} confirm={confirm} />}
+      </div> : page !== "history" && <PointForms member={member} rewards={rewards} admin={admin} disabled={pending || !!loadingError} confirm={confirm} />}
       {page === "history" && <>
       <div className="history-heading"><h3>ประวัติรายการแต้ม</h3>
         <label>ประเภท <select value={kind} disabled={pending} onChange={(event) => { setHistory(undefined); setKind(event.target.value); }}>
@@ -357,24 +369,38 @@ function MemberPoints({ code, admin, page }: { code: string; admin: boolean; pag
   </section>;
 }
 
-function PointForms({ member, redeem, admin, disabled, confirm }: {
-  member: Member; redeem: boolean; admin: boolean; disabled: boolean; confirm: (draft: Draft) => void;
+function PointForms({ member, rewards, admin, disabled, confirm }: {
+  member: Member; rewards?: Reward[]; admin: boolean; disabled: boolean; confirm: (draft: Draft) => void;
 }) {
+  const redeem = rewards !== undefined;
+  const [rewardId, setRewardId] = useState("");
+  const reward = rewards?.find((item) => item.id === rewardId) ?? rewards?.[0];
+  const missingPoints = reward ? Math.max(0, reward.cost - member.points) : 0;
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const serviceRef = String(data.get("reference") ?? "").trim() || undefined;
     if (redeem) {
-      confirm({ kind: "redeem", expectedBalance: member.points, serviceRef });
+      if (reward && missingPoints === 0) {
+        confirm({ kind: "redeem", rewardId: reward.id, expectedRewardCost: reward.cost,
+          expectedRewardVersion: reward.version, expectedBalance: member.points, serviceRef });
+      }
     } else confirm({ kind: "earn", wash: data.has("wash"), dry: data.has("dry"), serviceRef });
   }
   return <div className="point-forms">
     <form onSubmit={submit}><fieldset disabled={disabled || !member.active}>
       <div className="field"><label htmlFor="service-reference">เลขอ้างอิงบริการ (ถ้ามี)</label>
         <input id="service-reference" name="reference" maxLength={60} /></div>
-      {redeem ? <>
-        <p className="mb-3">{member.points < REWARD_COST ? `ขาดอีก ${REWARD_COST - member.points} แต้มจึงจะแลกได้` : `ใช้ ${REWARD_COST} แต้มต่อการแลกซักฟรีหนึ่งครั้ง`}</p>
-        <button className="button" type="submit" disabled={member.points < REWARD_COST}>แลก{REWARD_NAME}</button>
+      {rewards ? <>
+        {rewards.length > 1 && <div className="field"><label htmlFor="reward-choice">เลือกรางวัล</label>
+          <select id="reward-choice" value={reward?.id ?? ""} onChange={(event) => setRewardId(event.target.value)}>
+            {rewards.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.cost} แต้ม</option>)}
+          </select></div>}
+        {reward ? <>
+          <p className="mb-3">{missingPoints ? `ขาดอีก ${missingPoints} แต้มจึงจะแลกได้` : `ใช้ ${reward.cost} แต้มต่อครั้ง`}</p>
+          <button className="button" type="submit" disabled={missingPoints > 0}>แลก{reward.name}</button>
+        </> : <p className="empty-state">ตอนนี้ยังไม่มีรางวัลให้แลก</p>}
       </> : <>
         <p>เลือกเฉพาะบริการที่ชำระเงิน ซักฟรีจากรางวัลไม่ได้แต้ม</p>
         <div className="actions"><label className="checkbox"><input type="checkbox" name="wash" />ซัก +1</label>

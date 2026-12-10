@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronDown, CircleHelp, Clock3, Gift, Plus, ScanLine, UserRound } from "lucide-react";
+import { ArrowRight, ChevronDown, CircleHelp, Clock3, Gift, LockKeyhole, Plus, UserRound } from "lucide-react";
 import { z } from "zod";
 import { passwordChangeSchema } from "../../shared/account";
-import { REWARD_COST, REWARD_NAME, type PointEntry } from "../../shared/points";
+import type { PointEntry, Reward } from "../../shared/points";
 import { ApiError, json, request } from "../api";
 import { useAccountEmailStatus } from "../account/account-email";
 import type { MemberPage } from "../portal-routes";
@@ -91,7 +91,6 @@ function MembershipCard({ member }: { member: Member }) {
       <div className="membership-wordmark"><img src="/rabbit-wash.png" alt="" width="52" height="52" /><strong>Rabbit Wash Member</strong></div>
       {qr ? <button className="membership-qr" type="button" aria-haspopup="dialog" aria-label="ขยาย QR Code รหัสสมาชิก" onClick={() => dialog.current?.showModal()}>
         <img src={qr} width="144" height="144" alt="QR Code รหัสสมาชิก" />
-        <span><ScanLine size={15} aria-hidden="true" />ขยาย QR</span>
       </button> : <p className="membership-qr-status" role={qrFailed ? "alert" : "status"}>
         {qrFailed ? "แสดง QR ไม่สำเร็จ ใช้รหัสสมาชิกได้" : "กำลังสร้าง QR Code…"}
       </p>}
@@ -111,38 +110,70 @@ function MembershipCard({ member }: { member: Member }) {
 }
 
 function MemberRewards({ member }: { member: Member }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const redeemable = Math.floor(member.points / REWARD_COST);
-  const progress = member.points % REWARD_COST;
-  return <div className="portal-form-page grid gap-4">
-    <section className="card reward-card">
-      <div className="reward-heading">
-        <span className="app-icon reward-icon"><Gift size={23} aria-hidden="true" /></span>
-        <div><h2>{REWARD_NAME}</h2><p>ใช้ {REWARD_COST} แต้มต่อครั้งที่หน้าร้าน</p></div>
-      </div>
-      <p>แลกซักฟรีได้ <strong>{number.format(redeemable)} ครั้ง</strong></p>
-      <div className="reward-progress">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <label htmlFor="reward-progress">รางวัลถัดไป</label><strong>{progress} / {REWARD_COST} แต้ม</strong>
-        </div>
-        <progress id="reward-progress" max={REWARD_COST} value={progress}>{progress} / {REWARD_COST}</progress>
-        <p>อีก {REWARD_COST - progress} แต้มรับสิทธิ์เพิ่ม 1 ครั้ง</p>
-      </div>
-      <button className="button wide" type="button" aria-haspopup="dialog" disabled={redeemable === 0}
-        onClick={() => dialog.current?.showModal()}><Gift size={18} aria-hidden="true" />{redeemable ? "แลกซักฟรีที่ร้าน" : "แต้มยังไม่ถึงเกณฑ์แลก"}</button>
+  const [rewards, setRewards] = useState<Reward[]>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<{ items: Reward[] }>("/api/rewards", { signal: controller.signal })
+      .then(({ items }) => setRewards(items))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) loadError(error, () => setFailed(true));
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  return <div className="member-rewards">
+    <section className="reward-balance" aria-labelledby="reward-balance-heading">
+      <h2 id="reward-balance-heading">แต้มที่ใช้แลกได้</h2>
+      <p><strong>{number.format(member.points)}</strong> แต้ม</p>
+      {rewards && rewards.length > 1 && <small>ทุกรางวัลใช้แต้มจากยอดเดียวกัน</small>}
     </section>
-    <dialog ref={dialog} className="card reward-dialog" aria-labelledby="redeem-heading">
-      <h2 id="redeem-heading">แสดงรหัสให้พนักงาน</h2>
-      <p>{REWARD_NAME} ใช้ {REWARD_COST} แต้มต่อครั้ง</p>
+    {failed ? <div className="card">
+      <p className="notice error" role="alert">โหลดรางวัลไม่สำเร็จ</p>
+      <button type="button" className="button secondary" onClick={() => { setFailed(false); setAttempt((value) => value + 1); }}>ลองอีกครั้ง</button>
+    </div> : !rewards ? <p role="status">กำลังโหลดรางวัล…</p> : rewards.length > 0 ? <div className="reward-grid">
+      {rewards.map((reward) => <RewardCard key={reward.id} member={member} reward={reward} />)}
+    </div> : <p className="card">ตอนนี้ยังไม่มีรางวัลให้แลก</p>}
+    <details className="card disclosure app-disclosure">
+      <summary><CircleHelp size={19} aria-hidden="true" />กติกาการสะสมและแลกแต้ม<ChevronDown size={17} aria-hidden="true" /></summary>
+      <p>ซักหรืออบที่ชำระเงินได้ครั้งละ 1 แต้ม บริการฟรีจากรางวัลไม่ได้แต้มเพิ่ม แต้มไม่มีวันหมดอายุและโอนให้บัญชีอื่นไม่ได้</p>
+    </details>
+  </div>;
+}
+
+function RewardCard({ member, reward }: { member: Member; reward: Reward }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const redeemable = Math.floor(member.points / reward.cost);
+  const progress = Math.min(member.points, reward.cost);
+  const titleId = "reward-" + reward.id;
+  const progressId = titleId + "-progress";
+  return <section className="card reward-card" aria-labelledby={titleId}>
+    <div className="reward-heading">
+      <span className="reward-icon"><Gift size={24} aria-hidden="true" /></span>
+      <div><h2 id={titleId}>{reward.name}</h2><p>{reward.description}</p></div>
+      <p className="reward-price"><strong>{number.format(reward.cost)}</strong><span>แต้ม</span></p>
+    </div>
+    <div className="reward-progress">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <label htmlFor={progressId}>{redeemable ? `แลกได้ ${number.format(redeemable)} ครั้ง` : `อีก ${number.format(reward.cost - progress)} แต้มจึงจะแลกได้`}</label>
+        <strong>{number.format(progress)} / {number.format(reward.cost)} แต้ม</strong>
+      </div>
+      <progress id={progressId} max={reward.cost} value={progress} />
+    </div>
+    <button className="button wide reward-action" type="button" aria-haspopup="dialog" disabled={redeemable === 0}
+      onClick={() => dialog.current?.showModal()}>
+      {redeemable ? <>แลกที่ร้าน <ArrowRight size={17} aria-hidden="true" /></> :
+        <><LockKeyhole size={16} aria-hidden="true" />แต้มยังไม่ถึงเกณฑ์แลก</>}
+    </button>
+    <dialog ref={dialog} className="card reward-dialog" aria-labelledby={titleId + "-redeem"}>
+      <h2 id={titleId + "-redeem"}>แสดงรหัสให้พนักงาน</h2>
+      <p>{reward.name} · ใช้ {number.format(reward.cost)} แต้มต่อครั้ง</p>
       <div className="member-code-box"><p>รหัสสมาชิก</p><strong className="member-code">{member.memberCode}</strong></div>
       <p>พนักงานจะยืนยันรายการและหักแต้มที่เคาน์เตอร์</p>
       <form method="dialog" className="mt-4"><button className="button wide" type="submit">ปิด</button></form>
     </dialog>
-    <details className="card disclosure app-disclosure">
-      <summary><CircleHelp size={19} aria-hidden="true" />กติกาการสะสมและแลกแต้ม<ChevronDown size={17} aria-hidden="true" /></summary>
-      <p>ซักหรืออบที่ชำระเงินได้ครั้งละ 1 แต้ม การซักฟรีจากรางวัลไม่ได้แต้มเพิ่ม แต้มไม่มีวันหมดอายุและโอนให้บัญชีอื่นไม่ได้</p>
-    </details>
-  </div>;
+  </section>;
 }
 
 function MemberHistory() {

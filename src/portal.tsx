@@ -66,7 +66,8 @@ export function Portal({ route }: { route: PortalRoute }) {
   </a>;
   const navigation = <nav className="portal-navigation" aria-label={memberArea ? "เมนูสมาชิก" : "เมนูร้านค้า"}>
     {(memberArea ? memberPages.filter((item) => item.page !== "account") : dashboardPages).map(({ path, label, icon: Icon }) =>
-      <a key={path} href={path} aria-current={path === route.path || (settingsDetail && path === settingsPath) ? "page" : undefined}>
+      <a key={path} href={path} aria-current={path === route.path || (settingsDetail && path === settingsPath) ||
+        (route.page === "manage-rewards" && path === "/dashboard/rewards") ? "page" : undefined}>
         <Icon size={19} aria-hidden="true" /><span>{label}</span>
       </a>)}
   </nav>;
