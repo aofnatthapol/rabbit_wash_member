@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowRight, ChevronDown, CircleHelp, Clock3, Gift, IdCard, LockKeyhole, Plus, Sparkles, Ticket, UserRound, Waves } from "lucide-react";
+import { z } from "zod";
+import { passwordChangeSchema } from "../../shared/account";
+import { REWARD_COST, REWARD_NAME, type PointEntry } from "../../shared/points";
+import { ApiError, json, request } from "../api";
+
+type Member = { email: string; phone: string; emailVerified: boolean; memberCode: string; points: number };
+type Entry = Pick<PointEntry, "id" | "kind" | "service" | "rewardName" | "delta" | "balanceAfter" | "createdAt">;
+type Page = { items: Entry[]; nextCursor: number | null };
+const labels = { earn: "รับแต้ม", redeem: "แลกรางวัล", adjust: "ปรับแต้ม", reverse: "กลับรายการ" };
+const date = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
+const number = new Intl.NumberFormat("th-TH");
+
+function loadError(error: unknown, show: () => void, loginPath = "/customer") {
+  if (error instanceof ApiError && error.status === 401) location.replace(loginPath);
+  else show();
+}
+
+export function MemberAccount() {
+  const [member, setMember] = useState<Member>();
+  const [contact, setContact] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const [forReward, setForReward] = useState(false);
+  const rewardDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<Member>("/api/member/me", { signal: controller.signal }).then(setMember)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) loadError(error, () => setFailed(true));
+      });
+    void request<{ contact: string }>("/api/shop", { signal: controller.signal })
+      .then((shop) => setContact(shop.contact)).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  if (!member) {
+    return failed ? <div>
+      <p role="alert" className="notice error">โหลดบัญชีไม่สำเร็จ</p>
+      <button className="button secondary" type="button" onClick={() => location.reload()}>ลองอีกครั้ง</button>
+    </div> : <p role="status">กำลังโหลดบัญชีสมาชิก…</p>;
+  }
+
+  const redeemable = Math.floor(member.points / REWARD_COST);
+  const progress = member.points % REWARD_COST;
+  function showCode(redeeming: boolean) {
+    setForReward(redeeming);
+    rewardDialog.current?.showModal();
+  }
+  return <div className="member-dashboard">
+    <div id="member-rewards" className="member-overview">
+      <section className="card member-card">
+        <div className="loyalty-art" aria-hidden="true"><Waves /><Ticket /><Sparkles /></div>
+        <h2><Sparkles size={18} aria-hidden="true" />แต้มสะสม</h2>
+        <p className="reward-total"><strong>{number.format(member.points)}</strong> แต้ม</p>
+        <p className="loyalty-balance-note">แลกซักฟรีได้ <strong>{number.format(redeemable)} ครั้ง</strong></p>
+        <div className="reward-progress">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <label htmlFor="reward-progress">รางวัลถัดไป</label><strong>{progress} / {REWARD_COST} แต้ม</strong>
+          </div>
+          <progress id="reward-progress" max={REWARD_COST} value={progress}>{progress} / {REWARD_COST}</progress>
+          <p>อีก {REWARD_COST - progress} แต้มรับสิทธิ์เพิ่ม 1 ครั้ง</p>
+        </div>
+      </section>
+      <section className="card reward-card">
+        <div className="reward-heading">
+          <span className="app-icon reward-icon"><Gift size={23} aria-hidden="true" /></span>
+          <div><h2>{REWARD_NAME}</h2><p>ใช้ {REWARD_COST} แต้มต่อครั้งที่หน้าร้าน</p></div>
+        </div>
+        <button className="member-code-button" type="button" aria-haspopup="dialog" onClick={() => showCode(false)}>
+          <IdCard size={21} aria-hidden="true" />
+          <span><span>รหัสสมาชิก</span><strong className="member-code">{member.memberCode}</strong></span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </button>
+        <button className="button wide redeem-button" type="button" aria-haspopup="dialog" disabled={redeemable === 0}
+          onClick={() => showCode(true)}><Gift size={18} aria-hidden="true" />{redeemable ? "แลกซักฟรีที่ร้าน" : "แต้มยังไม่ถึงเกณฑ์แลก"}</button>
+      </section>
+    </div>
+    <dialog ref={rewardDialog} className="card reward-dialog" aria-labelledby="redeem-heading">
+      <h2 id="redeem-heading">แสดงรหัสให้พนักงาน</h2>
+      {forReward && <p>{REWARD_NAME} ใช้ {REWARD_COST} แต้มต่อครั้ง</p>}
+      <div className="member-code-box">
+        <p>รหัสสมาชิก</p><strong className="member-code">{member.memberCode}</strong>
+      </div>
+      <p>{forReward ? "พนักงานจะยืนยันรายการและหักแต้มที่เคาน์เตอร์" : "แจ้งรหัสนี้กับพนักงานเมื่อสะสมหรือแลกแต้ม"}</p>
+      <form method="dialog" className="mt-4"><button className="button wide" type="submit">ปิด</button></form>
+    </dialog>
+    <div className="member-detail-grid">
+      <div className="member-history-panel">
+        <MemberHistory />
+        <details className="card disclosure app-disclosure">
+          <summary><CircleHelp size={19} aria-hidden="true" />กติกาการสะสมและแลกแต้ม<ChevronDown size={17} aria-hidden="true" /></summary>
+          <p>ซักหรืออบที่ชำระเงินได้ครั้งละ 1 แต้ม การซักฟรีจากรางวัลไม่ได้แต้มเพิ่ม แต้มไม่มีวันหมดอายุและโอนให้บัญชีอื่นไม่ได้</p>
+        </details>
+      </div>
+      <section id="member-profile" className="card member-profile">
+        <h2 className="app-section-title"><UserRound size={20} aria-hidden="true" />ข้อมูลบัญชี</h2>
+        <dl>
+          <div><dt>อีเมล</dt><dd>{member.email}</dd></div>
+          <div className="member-email-status"><dt>สถานะอีเมล</dt><dd><span className={member.emailVerified ? "status-pill active" : "status-pill pending"}>{member.emailVerified ? "ยืนยันแล้ว" : "ยังไม่ได้ยืนยัน"}</span>
+            {!member.emailVerified && <a href="/verify-email">ขออีเมลยืนยัน</a>}</dd></div>
+          <div><dt>เบอร์โทร</dt><dd>{member.phone}</dd></div>
+          <div><dt>ติดต่อร้าน</dt><dd className="shop-contact">{contact || "ติดต่อพนักงานที่ร้าน Rabbit Wash"}</dd></div>
+        </dl>
+        <details className="disclosure app-disclosure profile-disclosure">
+          <summary><LockKeyhole size={18} aria-hidden="true" />เปลี่ยนรหัสผ่าน<ChevronDown size={17} aria-hidden="true" /></summary>
+          <PasswordChange />
+        </details>
+      </section>
+    </div>
+  </div>;
+}
+
+function MemberHistory() {
+  const [page, setPage] = useState<Page>();
+  const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<Page>("/api/member/history", { signal: controller.signal }).then(setPage)
+      .catch((reason: unknown) => { if (!controller.signal.aborted) loadError(reason, () => setError(true)); });
+    return () => controller.abort();
+  }, [attempt]);
+
+  async function more(cursor: number) {
+    if (pending) return;
+    setPending(true);
+    setError(false);
+    try {
+      const next = await request<Page>("/api/member/history?cursor=" + cursor);
+      setPage((current) => ({ ...next, items: [...(current?.items ?? []), ...next.items] }));
+    } catch (reason) { loadError(reason, () => setError(true)); }
+    finally { setPending(false); }
+  }
+  return <section id="member-history" className="card" aria-busy={pending}>
+    <h2 className="app-section-title"><Clock3 size={20} aria-hidden="true" />ประวัติการใช้บริการและแต้ม</h2>
+    {error && <p className="notice error" role="alert">โหลดประวัติแต้มไม่สำเร็จ กรุณาลองอีกครั้ง</p>}
+    {!page && (error
+      ? <button type="button" className="button secondary" onClick={() => { setError(false); setAttempt((value) => value + 1); }}>ลองอีกครั้ง</button>
+      : <p role="status">กำลังโหลดประวัติแต้ม…</p>)}
+    {page?.items.length === 0 && <div className="app-empty">
+      <span className="app-icon"><Clock3 size={23} aria-hidden="true" /></span><strong>ยังไม่มีรายการแต้ม</strong>
+      <p>เมื่อใช้บริการที่ร้าน ประวัติรับและใช้แต้มจะแสดงที่นี่</p>
+    </div>}
+    {!!page?.items.length && <ul className="account-list point-history">{page.items.map((entry) => <li key={entry.id}>
+      <span className="app-icon history-icon">{entry.kind === "earn" ? <Plus size={18} aria-hidden="true" /> : entry.kind === "redeem" ? <Gift size={18} aria-hidden="true" /> : <Clock3 size={18} aria-hidden="true" />}</span>
+      <div className="grow"><strong>{labels[entry.kind]}{entry.rewardName ? " · " + entry.rewardName : entry.service ? " · " + (entry.service === "wash" ? "ซัก" : "อบ") : ""}</strong>
+        <small>{date.format(new Date(entry.createdAt))} · ยอดหลังรายการ {entry.balanceAfter.toLocaleString("th-TH")} แต้ม</small></div>
+      <strong className={entry.delta > 0 ? "delta positive" : "delta"}>{entry.delta > 0 ? "+" : ""}{number.format(entry.delta)} แต้ม</strong>
+    </li>)}</ul>}
+    {page?.nextCursor && <button type="button" className="button secondary" disabled={pending}
+      onClick={() => { if (page.nextCursor) void more(page.nextCursor); }}>{pending ? "กำลังโหลด…" : "แสดงประวัติเพิ่มเติม"}</button>}
+  </section>;
+}
+
+export function PasswordChange({ shop = false }: { shop?: boolean }) {
+  const loginPath = shop ? "/login" : "/customer";
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function change(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setError("");
+    const form = event.currentTarget;
+    const result = passwordChangeSchema.safeParse(Object.fromEntries(new FormData(form)));
+    if (!result.success) {
+      const issue = z.flattenError(result.error).fieldErrors;
+      const invalid = Object.keys(issue)[0];
+      const field = invalid && form.elements.namedItem(invalid);
+      if (field instanceof HTMLElement) field.focus();
+      setError(Object.values(issue).flat()[0] ?? "กรุณาตรวจรหัสผ่าน");
+      return;
+    }
+    setPending(true);
+    try {
+      await request("/api/auth/password", json("POST", result.data));
+      location.replace(loginPath + "?passwordChanged=1");
+    } catch (reason) {
+      loadError(reason, () => setError(reason instanceof ApiError && reason.code === "invalid_current_password"
+        ? "รหัสผ่านปัจจุบันไม่ถูกต้อง"
+        : reason instanceof ApiError && reason.status === 429 ? "กรุณารอสักครู่แล้วลองอีกครั้ง" : "เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง"), loginPath);
+    } finally { setPending(false); }
+  }
+  return <section className="card">
+    <h2>เปลี่ยนรหัสผ่าน</h2>
+    <p className="mb-4 text-sm text-muted">หลังบันทึก ระบบจะให้ออกจากระบบทุกอุปกรณ์</p>
+    {error && <p className="notice error" role="alert">{error}</p>}
+    <form onSubmit={change} aria-busy={pending}><fieldset disabled={pending}>
+      <div className="field"><label htmlFor="current-password">รหัสผ่านปัจจุบัน</label>
+        <input id="current-password" name="currentPassword" type="password" autoComplete="current-password" required maxLength={128} /></div>
+      <div className="field"><label htmlFor="new-password">รหัสผ่านใหม่</label>
+        <input id="new-password" name="newPassword" type="password" autoComplete="new-password" required minLength={12} maxLength={128} aria-describedby="new-password-help" />
+        <small id="new-password-help">อย่างน้อย 12 ตัวอักษร</small></div>
+      <div className="field"><label htmlFor="confirm-new-password">ยืนยันรหัสผ่านใหม่</label>
+        <input id="confirm-new-password" name="confirmPassword" type="password" autoComplete="new-password" required maxLength={128} /></div>
+      <button className="button" type="submit">{pending ? "กำลังบันทึก…" : "บันทึกรหัสผ่านใหม่"}</button>
+    </fieldset></form>
+  </section>;
+}

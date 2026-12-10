@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { emailSchema, passwordSchema, phoneSchema } from "../shared/account";
 import { memberCodeSchema, pointKinds, pointRequest, REWARD_COST, REWARD_NAME, type PointEntry, type PointRequest } from "../shared/points";
-import { requireRole, type AccountContext } from "./account-routes";
-import { createStaff } from "./staff";
+import { requireRole, type AccountContext } from "./accounts/account-routes";
+import { createStaff } from "./accounts/staff";
 import { readJson } from "./http";
 
 const router = new Hono<AccountContext>();

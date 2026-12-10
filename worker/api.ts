@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { loginSchema, registrationSchema } from "../shared/account";
-import accountEmail, { deliverAccountEmail } from "./account-email";
-import accounts from "./account-routes";
-import { createAuth, registerMember } from "./auth";
+import accountEmail, { accountEmailEnabled, deliverAccountEmail } from "./accounts/account-email";
+import accounts from "./accounts/account-routes";
+import { createAuth, registerMember } from "./accounts/auth";
 import { readJson } from "./http";
 import points from "./point-routes";
-import passwords, { credentialForEmail } from "./password";
+import passwords, { credentialForEmail } from "./accounts/password";
 const app = new Hono<{ Bindings: Env }>();
 
 app.use("/api/*", async (c, next) => {
@@ -47,9 +47,14 @@ app.post("/api/auth/register", async (c) => {
     if (error instanceof Error && /UNIQUE constraint failed: users\.(email|phone)\b/.test(error.message)) {
       return c.json({ error: "registration_unavailable" }, 409);
     }
+    if (error instanceof Error && /NOT NULL constraint failed: members\.member_code\b/.test(error.message)) {
+      return c.json({ error: "member_code_capacity_reached" }, 409);
+    }
     throw error;
   }
-  c.executionCtx.waitUntil(deliverAccountEmail(c.env, input.data.email, "verify"));
+  if (accountEmailEnabled(c.env)) {
+    c.executionCtx.waitUntil(deliverAccountEmail(c.env, input.data.email, "verify"));
+  }
   return c.json({ registered: true }, 201);
 });
 
@@ -61,6 +66,10 @@ app.post("/api/auth/login", async (c) => {
 
   const input = loginSchema.safeParse(await readJson(c.req.raw));
   if (!input.success) return c.json({ error: "invalid_credentials" }, 401);
+  const area = c.req.query("area");
+  if (area !== undefined && area !== "shop" && area !== "customer") {
+    return c.json({ error: "invalid_login_area" }, 400);
+  }
   const emailKey = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.data.email));
   const accountLimit = await c.env.AUTH_RATE_LIMIT.limit({
     key: "login-account:" + Array.from(new Uint8Array(emailKey), (byte) => byte.toString(16).padStart(2, "0")).join(""),
@@ -77,9 +86,12 @@ app.post("/api/auth/login", async (c) => {
     if (response.status >= 500) throw new Error("Sign-in failed");
     return c.json({ error: "invalid_credentials" }, 401);
   }
-  // Do not issue a session when the credential changed during password verification.
-  if (!credential || credential !== await credentialForEmail(c.env.DB, input.data.email)) {
-    const result = await response.json<{ token?: string }>();
+  const result = await response.json<{ token?: string; user?: { role?: unknown } }>();
+  const role = result.user?.role;
+  const allowed = area === undefined || (area === "customer"
+    ? role === "member" : role === "staff" || role === "admin");
+  // Discard sessions from the wrong entrance or from credentials changed during verification.
+  if (!allowed || !credential || credential !== await credentialForEmail(c.env.DB, input.data.email)) {
     if (result.token) await c.env.DB.prepare("DELETE FROM session WHERE token = ?").bind(result.token).run();
     return c.json({ error: "invalid_credentials" }, 401);
   }

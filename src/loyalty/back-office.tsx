@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { pointKinds, pointRequest, REWARD_COST, REWARD_NAME, type PointEntry, type PointRequest } from "../shared/points";
-import { ApiError, json, request, requestWithStatus } from "./api";
+import { ArrowDownUp, ArrowRight, ArrowUpRight, ClipboardList, Copy, Link2, QrCode, Search, UserRoundSearch, UsersRound } from "lucide-react";
+import { pointKinds, pointRequest, REWARD_COST, REWARD_NAME, type PointEntry, type PointRequest } from "../../shared/points";
+import { ApiError, json, request, requestWithStatus } from "../api";
 
 type Member = { id: string; memberCode: string; points: number; active: number };
 type Page<Row, Cursor = string> = { items: Row[]; nextCursor: Cursor | null };
@@ -26,11 +27,10 @@ function errorMessage(error: unknown) {
   return "ระบบขัดข้องชั่วคราว กรุณาลองอีกครั้ง";
 }
 
-export function BackOffice({ admin, accounts }: { admin: boolean; accounts: ReactNode }) {
+export function BackOffice({ admin, area, accounts }: { admin: boolean; area: "members" | "settings"; accounts: ReactNode }) {
   const [dashboard, setDashboard] = useState<Dashboard>();
   const [summaryError, setSummaryError] = useState("");
   const [selected, setSelected] = useState("");
-  const [area, setArea] = useState<"members" | "settings">("members");
   const [accountsVersion, setAccountsVersion] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -38,38 +38,27 @@ export function BackOffice({ admin, accounts }: { admin: boolean; accounts: Reac
       .catch((error: unknown) => { if (!controller.signal.aborted) setSummaryError(errorMessage(error)); });
     return () => controller.abort();
   }, []);
-  const [copyStatus, setCopyStatus] = useState("");
-  async function copy(path: string) {
-    try {
-      await navigator.clipboard.writeText(new URL(path, location.origin).href);
-      setCopyStatus("คัดลอกลิงก์แล้ว");
-    } catch {
-      setCopyStatus("คัดลอกไม่ได้ ใช้ลิงก์ด้านล่างแทนได้");
-    }
-  }
   return (
     <div className="admin-stack">
-      <section className="card overview">
-        <div><h2>ภาพรวมร้าน</h2>
-          {dashboard ? <p>สมาชิกทั้งหมด <strong>{dashboard.members.toLocaleString("th-TH")}</strong> คน</p>
-            : <p role={summaryError ? "alert" : "status"}>{summaryError || "กำลังโหลดข้อมูลร้าน…"}</p>}
-        </div>
-        <div>
-          <h2>ลิงก์สำหรับสมาชิก</h2>
-          <div className="actions">
-            <a href="/signup">สมัครสมาชิก</a><button className="button secondary" type="button" onClick={() => void copy("/signup")}>คัดลอกลิงก์สมัคร</button>
-            <a href="/member">หน้าสมาชิก</a><button className="button secondary" type="button" onClick={() => void copy("/member")}>คัดลอกลิงก์หน้าสมาชิก</button>
-          </div>
-          {copyStatus && <p role="status">{copyStatus}</p>}
-        </div>
-      </section>
-      {admin && <nav className="actions" aria-label="เมนูหลังบ้าน">
-        <button className="button" type="button" aria-pressed={area === "members"} onClick={() => setArea("members")}>สมาชิกและแต้ม</button>
-        <button className="button" type="button" aria-pressed={area === "settings"} onClick={() => setArea("settings")}>บัญชีและตั้งค่าร้าน</button>
-      </nav>}
+      <div className="staff-overview">
+        <section className="card staff-metric">
+          <span className="app-icon"><UsersRound size={22} aria-hidden="true" /></span>
+          <h2>สมาชิกทั้งหมด</h2>
+          {dashboard ? <p className="metric-value"><strong>{dashboard.members.toLocaleString("th-TH")}</strong> คน</p>
+            : <p className={summaryError ? "notice error" : "text-sm text-muted"} role={summaryError ? "alert" : "status"}>{summaryError || "กำลังโหลดข้อมูลร้าน…"}</p>}
+        </section>
+        <CustomerLink />
+      </div>
       {area === "members" ? <div className="loyalty-layout">
-        <Directory onSelect={setSelected} />
-        {selected && <MemberPoints key={selected} code={selected} admin={admin} />}
+        <Directory selected={selected} onSelect={setSelected} />
+        {selected ? <MemberPoints key={selected} code={selected} admin={admin} /> : <section className="card member-workspace">
+          <h2 className="app-section-title"><ClipboardList size={20} aria-hidden="true" />รายการแต้ม</h2>
+          <div className="app-empty">
+            <span className="app-icon"><UserRoundSearch size={25} aria-hidden="true" /></span>
+            <strong>เลือกสมาชิกเพื่อทำรายการ</strong>
+            <p>เปิดสมาชิกจากรายชื่อเพื่อดูยอด รับแต้ม หรือแลกซักฟรี</p>
+          </div>
+        </section>}
       </div> : <>
         <AdminSetup contact={dashboard?.contact ?? ""} setContact={(contact) => setDashboard((current) => current && ({ ...current, contact }))}
           onStaffCreated={() => setAccountsVersion((value) => value + 1)} />
@@ -79,7 +68,66 @@ export function BackOffice({ admin, accounts }: { admin: boolean; accounts: Reac
   );
 }
 
-function Directory({ onSelect }: { onSelect: (code: string) => void }) {
+function CustomerLink() {
+  const url = new URL("/customer", location.origin).href;
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [copyStatus, setCopyStatus] = useState("");
+  const [qrImage, setQrImage] = useState("");
+  const [qrFailed, setQrFailed] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyStatus("คัดลอกลิงก์แล้ว");
+    } catch {
+      input.current?.focus();
+      input.current?.select();
+      setCopyStatus("เลือกข้อความไว้แล้ว ใช้คำสั่งคัดลอกของอุปกรณ์ได้เลย");
+    }
+  }
+
+  async function showQr() {
+    dialog.current?.showModal();
+    if (qrImage) return;
+    setQrFailed(false);
+    try {
+      const { toDataURL } = await import("qrcode");
+      setQrImage(await toDataURL(url, { width: 280 }));
+    } catch {
+      setQrFailed(true);
+    }
+  }
+
+  return <section className="card customer-link" aria-labelledby="customer-link-heading">
+    <h2 id="customer-link-heading" className="app-section-title"><Link2 size={20} aria-hidden="true" />ลิงก์ธุรกิจสำหรับลูกค้า</h2>
+    <label className="sr-only" htmlFor="customer-link-url">URL หน้าสมาชิก</label>
+    <div className="share-controls">
+      <input ref={input} id="customer-link-url" type="url" readOnly value={url} />
+      <div className="actions">
+        <button className="button" type="button" onClick={() => void copy()}><Copy size={16} aria-hidden="true" />คัดลอกลิงก์</button>
+        <button className="button secondary" type="button" aria-haspopup="dialog" onClick={() => void showQr()}><QrCode size={17} aria-hidden="true" />แสดง QR Code</button>
+      </div>
+    </div>
+    <div className="share-footer">
+      <a href={url}>เปิดหน้าลูกค้า <ArrowUpRight size={15} aria-hidden="true" /></a>
+      {local && <span>URL สำหรับทดสอบในเครื่อง</span>}
+      <span role="status">{copyStatus}</span>
+    </div>
+    <dialog ref={dialog} className="card reward-dialog" aria-labelledby="customer-qr-heading">
+      <h2 id="customer-qr-heading">QR Code สำหรับลูกค้า</h2>
+      {qrImage ? <img className="mx-auto my-3 rounded-lg" width="280" height="280" src={qrImage} alt="QR Code เปิดหน้าสมาชิก Rabbit Wash" />
+        : qrFailed ? <p className="notice error" role="alert">สร้าง QR Code ไม่สำเร็จ กรุณาใช้ลิงก์ด้านล่าง</p>
+          : <p role="status">กำลังสร้าง QR Code…</p>}
+      <a className="wrap-anywhere" href={url}>{url}</a>
+      {local && <p className="mt-2 text-sm text-muted">QR Code นี้ใช้ URL สำหรับทดสอบในเครื่อง</p>}
+      <form method="dialog" className="mt-4"><button className="button wide" type="submit">ปิด</button></form>
+    </dialog>
+  </section>;
+}
+
+function Directory({ selected, onSelect }: { selected: string; onSelect: (code: string) => void }) {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState({ value: "", count: 0 });
   const [page, setPage] = useState<Page<Member>>();
@@ -111,20 +159,28 @@ function Directory({ onSelect }: { onSelect: (code: string) => void }) {
   }
 
   return <section className="card">
-    <h2>รายชื่อสมาชิก</h2>
-    <form onSubmit={submit}><fieldset disabled={pending}>
-      <div className="field"><label htmlFor="directory-query">รหัสสมาชิก เบอร์โทร หรืออีเมล</label>
-        <input id="directory-query" value={q} onChange={(event) => setQ(event.target.value)} maxLength={254} />
-      </div>
-      <button className="button" type="submit">ค้นหา</button>
+    <h2 className="app-section-title"><UsersRound size={20} aria-hidden="true" />รายชื่อสมาชิก</h2>
+    <form onSubmit={submit}><fieldset className="search-fields" disabled={pending}>
+      <label htmlFor="directory-query">รหัสสมาชิก เบอร์โทร หรืออีเมล</label>
+      <input id="directory-query" type="search" value={q} onChange={(event) => setQ(event.target.value)} maxLength={254} />
+      <button className="button" type="submit"><Search size={17} aria-hidden="true" />ค้นหา</button>
     </fieldset></form>
     {failure && <p role="alert" className="notice error">{failure}</p>}
     {!page && !failure && <p role="status">กำลังโหลดสมาชิก…</p>}
-    {page?.items.length === 0 && <p className="notice">ไม่พบสมาชิก</p>}
-    <ul className="account-list">{page?.items.map((member) =>
-      <li key={member.id}><span>{member.memberCode}<small>{member.active ? "ใช้งานอยู่" : "ปิดบัญชี"}</small></span>
-        <button className="button secondary" type="button" onClick={() => onSelect(member.memberCode)} aria-label={"เปิดสมาชิก " + member.memberCode}>เปิด</button>
-      </li>)}</ul>
+    {page?.items.length === 0 && <p className="empty-state" role="status">ไม่พบสมาชิก ลองค้นหาด้วยข้อมูลอื่น</p>}
+    {!!page?.items.length && <div className="table-scroll" role="region" tabIndex={0} aria-label="ตารางรายชื่อสมาชิก">
+      <table className="data-table">
+        <thead><tr><th scope="col">รหัสสมาชิก</th><th scope="col">สถานะ</th><th scope="col">ทำรายการ</th></tr></thead>
+        <tbody>{page.items.map((member) =>
+          <tr key={member.id} className={selected === member.memberCode ? "selected" : undefined}>
+            <th scope="row"><strong>{member.memberCode}</strong></th>
+            <td><span className={member.active ? "status-pill active" : "status-pill"}>{member.active ? "ใช้งานอยู่" : "ปิดบัญชี"}</span></td>
+            <td><button className="button secondary" type="button" aria-current={selected === member.memberCode ? "true" : undefined}
+              onClick={() => onSelect(member.memberCode)} aria-label={"เปิดสมาชิก " + member.memberCode}>เปิด <ArrowRight size={15} aria-hidden="true" /></button></td>
+          </tr>
+        )}</tbody>
+      </table>
+    </div>}
     {page?.nextCursor && <button className="button secondary" type="button" disabled={pending}
       onClick={() => { if (page.nextCursor) void more(page.nextCursor); }}>แสดงสมาชิกเพิ่มเติม</button>}
   </section>;
@@ -142,7 +198,12 @@ function MemberPoints({ code, admin }: { code: string; admin: boolean }) {
   const [loadingError, setLoadingError] = useState("");
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const confirmHeading = useRef<HTMLHeadingElement>(null);
   const historyPath = path + "/history?" + new URLSearchParams(kind ? { kind } : {});
+
+  useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => { if (draft) confirmHeading.current?.focus(); }, [draft]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -201,28 +262,31 @@ function MemberPoints({ code, admin }: { code: string; admin: boolean }) {
   }
 
   return <section className="card">
-    <h2>{code}</h2>
-    {message && <p className="notice" role="status">{message}</p>}
+    <h2 className="app-section-title" ref={heading} tabIndex={-1}><ArrowDownUp size={20} aria-hidden="true" />{code}</h2>
+    {message && <p className="notice success" role="status">{message}</p>}
     {failure && <p className="notice error" role="alert">{failure}</p>}
     {loadingError && <p className="notice error" role="alert">{loadingError}</p>}
     {!member && !loadingError && <p role="status">กำลังโหลดยอดแต้ม…</p>}
     {member && <>
-      <p className="points-value"><strong>{member.points.toLocaleString("th-TH")}</strong> แต้ม · {member.active ? "ใช้งานอยู่" : "ปิดบัญชี"}</p>
-      {draft ? <div className="notice" role="group" aria-label="ยืนยันรายการแต้ม">
-        <h3>ยืนยัน{labels[draft.kind]}</h3>
+      <div className="points-value">
+        <p><strong>{member.points.toLocaleString("th-TH")}</strong> แต้ม</p>
+        <span className={member.active ? "status-pill active" : "status-pill"}>{member.active ? "ใช้งานอยู่" : "ปิดบัญชี"}</span>
+      </div>
+      {draft ? <div className="notice confirmation" role="group" aria-labelledby="confirm-points">
+        <h3 id="confirm-points" ref={confirmHeading} tabIndex={-1}>ยืนยัน{labels[draft.kind]}</h3>
         {draft.kind === "redeem" && <p>{REWARD_NAME} ที่ร้านครั้งนี้ · ก่อนแลก {draft.expectedBalance} แต้ม · หลังแลก {draft.expectedBalance - REWARD_COST} แต้ม</p>}
         {draft.kind === "earn" && <p>{[draft.wash && "ซัก", draft.dry && "อบ"].filter(Boolean).join(" และ ")} · เพิ่ม {Number(draft.wash) + Number(draft.dry)} แต้ม</p>}
         {draft.kind === "adjust" && <p>เปลี่ยน {draft.delta} แต้ม · {draft.reason}</p>}
         {draft.kind === "reverse" && <p>รายการ {draft.transactionId} · {draft.reason}</p>}
         <div className="actions"><button type="button" className="button" disabled={pending} onClick={() => void apply()}>{pending ? "กำลังบันทึก…" : "ยืนยันรายการ"}</button>
-          <button type="button" className="button secondary" disabled={pending} onClick={() => setDraft(undefined)}>ยกเลิก</button></div>
+          <button type="button" className="button secondary" disabled={pending} onClick={() => { setDraft(undefined); heading.current?.focus(); }}>ยกเลิก</button></div>
       </div> : <PointForms member={member} admin={admin} disabled={pending || !!loadingError} confirm={confirm} />}
       <div className="history-heading"><h3>ประวัติรายการแต้ม</h3>
         <label>ประเภท <select value={kind} disabled={pending} onChange={(event) => { setHistory(undefined); setKind(event.target.value); }}>
           <option value="">ทั้งหมด</option>{pointKinds.map((value) => <option key={value} value={value}>{labels[value]}</option>)}
         </select></label></div>
       {!history && !loadingError && <p role="status">กำลังโหลดประวัติ…</p>}
-      {history?.items.length === 0 && <p>ยังไม่มีรายการแต้มตามตัวกรองนี้</p>}
+      {history?.items.length === 0 && <p className="empty-state">ยังไม่มีรายการแต้มตามตัวกรองนี้</p>}
       <ul className="account-list point-history">{history?.items.map((entry) => <li key={entry.id}>
         <div><strong>{labels[entry.kind]}{entry.rewardName ? " · " + entry.rewardName : entry.service ? " · " + services[entry.service] : ""}</strong>
           <small>{timestamp.format(new Date(entry.createdAt))} · {entry.actor}</small>
@@ -230,14 +294,15 @@ function MemberPoints({ code, admin }: { code: string; admin: boolean }) {
           {entry.reason && <small>เหตุผล {entry.reason}</small>}
           {!!entry.reversed && <small>กลับรายการแล้ว</small>}
           {admin && !entry.reversed && entry.kind !== "reverse" && !draft &&
-            <form className="actions reverse-form" onSubmit={(event) => {
+            <details className="reverse-form"><summary>กลับรายการ</summary>
+            <form className="actions mt-2" onSubmit={(event) => {
               event.preventDefault();
               confirm({ kind: "reverse", transactionId: entry.id, reason: String(new FormData(event.currentTarget).get("reason")) });
             }}>
               <label>เหตุผลกลับรายการ <input name="reason" required maxLength={200} /></label>
-              <button className="button secondary" disabled={pending} type="submit">กลับรายการ</button>
-            </form>}
-        </div><strong>{entry.delta > 0 ? "+" : ""}{entry.delta}</strong>
+              <button className="button secondary" disabled={pending} type="submit">ตรวจรายการ</button>
+            </form></details>}
+        </div><strong className={entry.delta > 0 ? "delta positive" : "delta"}>{entry.delta > 0 ? "+" : ""}{entry.delta}</strong>
       </li>)}</ul>
       {history?.nextCursor && <button className="button secondary" disabled={pending} type="button"
         onClick={() => { if (history.nextCursor) void more(history.nextCursor); }}>แสดงประวัติเพิ่มเติม</button>}
@@ -302,7 +367,7 @@ function AdminSetup({ contact, setContact, onStaffCreated }: {
   }
   return <section className="card">
     {failure && <p className="notice error" role="alert">{failure}</p>}
-    {message && <p className="notice" role="status">{message}</p>}
+    {message && <p className="notice success" role="status">{message}</p>}
     <div className="portal-grid">
       <form onSubmit={(event) => void save(event, false)}><fieldset disabled={pending}>
         <h2>สร้างบัญชีพนักงาน</h2>

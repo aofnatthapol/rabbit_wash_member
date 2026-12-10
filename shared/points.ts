@@ -3,7 +3,7 @@ import { z } from "zod";
 export const REWARD_COST = 10;
 export const REWARD_NAME = "ซักฟรีเครื่อง 13 KG";
 export const pointKinds = ["earn", "redeem", "adjust", "reverse"] as const;
-export const memberCodeSchema = z.string().trim().toUpperCase().regex(/^RW-[0-9A-F]{12}$/);
+export const memberCodeSchema = z.string().trim().toUpperCase().regex(/^(?:RWM[0-9]{4}(?!0000)[0-9]{4}|RW-[0-9A-F]{12})$/);
 const key = z.uuid();
 const serviceRef = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9./_-]{0,59}$/).optional();
 const reason = z.string().trim().min(1).max(200);

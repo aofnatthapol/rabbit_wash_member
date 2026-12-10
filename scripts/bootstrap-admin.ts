@@ -4,8 +4,8 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { getPlatformProxy, unstable_readConfig } from "wrangler";
-import { emailSchema, passwordSchema } from "../shared/account.ts";
-import { bootstrapAdmin } from "../worker/bootstrap.ts";
+import { emailSchema, passwordSchema, phoneSchema } from "../shared/account.ts";
+import { bootstrapAdmin } from "../worker/accounts/bootstrap.ts";
 
 async function credentials() {
   if (!stdin.isTTY || !stdout.isTTY) throw new Error("กรุณารันบนเทอร์มินัลแบบโต้ตอบ");
@@ -36,12 +36,15 @@ async function credentials() {
   try {
     const email = emailSchema.safeParse(await terminal.question("อีเมลเจ้าของร้าน: ", options));
     if (!email.success) throw new Error("กรอกอีเมลให้ถูกต้อง");
+    const phoneInput = (await terminal.question("เบอร์โทรสำหรับบัญชีเจ้าของร้าน (เว้นว่างได้): ", options)).trim();
+    const phone = phoneSchema.optional().safeParse(phoneInput || undefined);
+    if (!phone.success) throw new Error("กรอกเบอร์โทรในประเทศไทยให้ถูกต้อง");
     const password = passwordSchema.safeParse(await passwordPrompt("รหัสผ่าน (ซ่อนการพิมพ์): "));
     if (!password.success) throw new Error("รหัสผ่านต้องมี 12 ถึง 128 ตัวอักษร");
     if (password.data !== await passwordPrompt("ยืนยันรหัสผ่าน: ")) {
       throw new Error("รหัสผ่านทั้งสองช่องไม่ตรงกัน");
     }
-    return { email: email.data, password: password.data };
+    return { email: email.data, phone: phone.data, password: password.data };
   } finally {
     terminal.close();
   }
@@ -73,8 +76,8 @@ async function main() {
     console.log(created ? "สร้างบัญชี Admin ใน D1 แล้ว" : "ฐานข้อมูลนี้ผ่านการสร้าง Admin คนแรกแล้ว");
     if (!created) process.exitCode = 1;
   } catch (error) {
-    if (error instanceof Error && /UNIQUE constraint failed: users\.email\b/.test(error.message)) {
-      throw new Error("สร้างบัญชีไม่ได้ โปรดตรวจสอบอีเมลที่มีอยู่");
+    if (error instanceof Error && /UNIQUE constraint failed: users\.(email|phone)\b/.test(error.message)) {
+      throw new Error("สร้างบัญชีไม่ได้ โปรดตรวจสอบว่าอีเมลหรือเบอร์โทรผูกกับบัญชีเดิมหรือไม่");
     }
     throw new Error("สร้าง Admin ไม่สำเร็จ ตรวจสอบ migration และการเชื่อมต่อ D1 ของปลายทาง");
   } finally {

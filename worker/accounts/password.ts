@@ -1,9 +1,9 @@
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { Hono } from "hono";
-import { passwordChangeSchema } from "../shared/account";
+import { passwordChangeSchema } from "../../shared/account";
 import { requireRole, type AccountContext } from "./account-routes";
 import { createAuth } from "./auth";
-import { readJson } from "./http";
+import { readJson } from "../http";
 
 const passwords = new Hono<AccountContext>();
 

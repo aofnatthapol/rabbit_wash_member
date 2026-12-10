@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/noto-sans-thai";
-import { AccountForm } from "./account-form";
-import { AccountEmailForm } from "./account-email";
+import { AccountForm } from "./account/account-form";
+import { AccountEmailForm } from "./account/account-email";
 import { Portal } from "./portal";
 import "./style.css";
 
@@ -16,9 +16,16 @@ switch (path) {
     page = <Portal memberArea={path === "/member"} />;
     break;
   case "/":
-  case "/signup":
   case "/login":
-    page = <AccountForm signup={path === "/signup"} />;
+    if (path === "/login" && new URLSearchParams(location.search).get("registered") === "1") {
+      location.replace("/customer?registered=1");
+    } else {
+      page = <AccountForm mode="shop" />;
+    }
+    break;
+  case "/customer":
+  case "/signup":
+    page = <AccountForm mode={path === "/signup" ? "signup" : "customer"} />;
     break;
   case "/forgot-password":
     page = <AccountEmailForm purpose="reset" token={null} />;

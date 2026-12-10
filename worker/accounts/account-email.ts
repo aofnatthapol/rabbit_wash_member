@@ -1,7 +1,7 @@
 import { hashPassword } from "better-auth/crypto";
 import { Hono } from "hono";
-import { accountEmailRequestSchema, emailVerificationSchema, passwordResetSchema } from "../shared/account";
-import { readJson } from "./http";
+import { accountEmailRequestSchema, emailVerificationSchema, passwordResetSchema } from "../../shared/account";
+import { readJson } from "../http";
 import { sendAccountEmail } from "./resend";
 
 type Purpose = "verify" | "reset";
@@ -22,12 +22,9 @@ async function digest(token: string) {
 }
 
 export async function deliverAccountEmail(env: Env, email: string, purpose: Purpose) {
+  const sender = accountEmailSender(env);
+  if (!sender) return;
   try {
-    if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL) {
-      console.warn({ event: "account_email_not_configured", purpose });
-      return;
-    }
-
     const token = hex(crypto.getRandomValues(new Uint8Array(32)));
     const tokenHash = await digest(token);
     const message = messages[purpose];
@@ -59,7 +56,7 @@ export async function deliverAccountEmail(env: Env, email: string, purpose: Purp
     const url = new URL(message.path, env.APP_ORIGIN);
     // The fragment stays in the browser until the user submits the form.
     url.hash = "token=" + token;
-    const sent = await sendAccountEmail(env.RESEND_API_KEY, env.RESEND_FROM_EMAIL, eligible.email, message.subject,
+    const sent = await sendAccountEmail(sender.apiKey, sender.address, eligible.email, message.subject,
       `${message.subject}\n\n${url}\n\nหากคุณไม่ได้ขอรายการนี้ คุณสามารถละเว้นอีเมลนี้ได้`, crypto.randomUUID());
     if (!sent) console.warn({ event: "account_email_delivery_failed", purpose });
   } catch {
@@ -67,8 +64,21 @@ export async function deliverAccountEmail(env: Env, email: string, purpose: Purp
   }
 }
 
+function accountEmailSender(env: Env) {
+  const apiKey = env.RESEND_API_KEY?.trim();
+  const address = env.RESEND_FROM_EMAIL?.trim();
+  return apiKey && address ? { apiKey, address } : null;
+}
+
+export function accountEmailEnabled(env: Env) {
+  return accountEmailSender(env) !== null;
+}
+
+emailRoutes.get("/auth/email-status", (c) => c.json({ enabled: accountEmailEnabled(c.env) }));
+
 for (const [path, purpose] of [["/auth/email-verification/request", "verify"], ["/auth/password-reset/request", "reset"]] as const) {
   emailRoutes.post(path, async (c) => {
+    if (!accountEmailEnabled(c.env)) return c.json({ error: "account_email_unavailable" }, 503);
     const { success } = await c.env.AUTH_RATE_LIMIT.limit({
       key: `account-email:${purpose}:${c.req.header("CF-Connecting-IP") ?? "local"}`,
     });

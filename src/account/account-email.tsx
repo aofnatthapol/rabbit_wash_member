@@ -1,8 +1,21 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { accountEmailRequestSchema, emailVerificationSchema, passwordResetSchema } from "../shared/account";
-import { ApiError, json, request } from "./api";
+import { accountEmailRequestSchema, emailVerificationSchema, passwordResetSchema } from "../../shared/account";
+import { ApiError, json, request } from "../api";
 
-export function ShopContact() {
+export function useAccountEmailStatus(check = true) {
+  const [status, setStatus] = useState<"loading" | "enabled" | "disabled" | "error">("loading");
+  useEffect(() => {
+    if (!check) return;
+    const controller = new AbortController();
+    void request<{ enabled: boolean }>("/api/auth/email-status", { signal: controller.signal })
+      .then(({ enabled }) => setStatus(enabled ? "enabled" : "disabled"))
+      .catch(() => { if (!controller.signal.aborted) setStatus("error"); });
+    return () => controller.abort();
+  }, [check]);
+  return status;
+}
+
+export function ShopContact({ id }: { id?: string }) {
   const [contact, setContact] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -10,9 +23,12 @@ export function ShopContact() {
       .then((shop) => setContact(shop.contact.trim())).catch(() => {});
     return () => controller.abort();
   }, []);
-  return <aside aria-label="ช่องทางติดต่อร้าน" className="notice">
-    <strong>ติดต่อร้าน Rabbit Wash</strong>
-    <div className="shop-contact">{contact || "ติดต่อพนักงานที่หน้าร้าน Rabbit Wash"}</div>
+  return <aside id={id} tabIndex={id ? -1 : undefined} aria-label="ช่องทางติดต่อร้าน" className="contact-card">
+    <span className="contact-icon" aria-hidden="true">?</span>
+    <div className="min-w-0">
+      <strong>ติดต่อร้าน Rabbit Wash</strong>
+      <div className="shop-contact">{contact || "ติดต่อพนักงานที่หน้าร้าน Rabbit Wash"}</div>
+    </div>
   </aside>;
 }
 
@@ -22,6 +38,8 @@ export function AccountEmailForm({ purpose, token }: { purpose: "verify" | "rese
   const [error, setError] = useState("");
   const verify = purpose === "verify";
   const completing = token !== null;
+  const emailStatus = useAccountEmailStatus();
+  const canRequest = emailStatus === "enabled";
   const validToken = emailVerificationSchema.safeParse({ token }).success;
   const title = verify ? "ยืนยันอีเมล" : completing ? "ตั้งรหัสผ่านใหม่" : "ลืมรหัสผ่าน";
   const path = verify ? "email-verification" : "password-reset";
@@ -44,7 +62,9 @@ export function AccountEmailForm({ purpose, token }: { purpose: "verify" | "rese
       if (reason instanceof ApiError && reason.status === 429) {
         setError("ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง");
       } else if (reason instanceof ApiError && reason.code === "invalid_token") {
-        setError("ลิงก์ใช้ไม่ได้แล้ว กรุณาขออีเมลฉบับใหม่");
+        setError(canRequest ? "ลิงก์ใช้ไม่ได้แล้ว กรุณาขออีเมลฉบับใหม่" : "ลิงก์ใช้ไม่ได้แล้ว กรุณาติดต่อร้าน");
+      } else if (reason instanceof ApiError && reason.code === "account_email_unavailable") {
+        setError("ยังไม่เปิดบริการส่งอีเมล กรุณาติดต่อร้าน");
       } else {
         setError("ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง");
       }
@@ -57,11 +77,16 @@ export function AccountEmailForm({ purpose, token }: { purpose: "verify" | "rese
     <div className="brand-panel"><img src="/rabbit-wash.png" width="1280" height="1280" alt="Rabbit Wash" /></div>
     <section className="form-panel" aria-labelledby="account-email-heading">
       <h1 id="account-email-heading">{title}</h1>
-      {done && <p className="notice" role="status">{!completing
+      {done && <p className="notice success" role="status">{!completing
         ? "หากบัญชีเข้าเงื่อนไข ระบบจะส่งอีเมลให้ กรุณาตรวจกล่องขาเข้าและอีเมลขยะ"
         : verify ? "ยืนยันอีเมลสำเร็จแล้ว" : "ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบด้วยรหัสใหม่"}</p>}
-      {!done && (completing && !validToken
-        ? <p className="notice error" role="alert">ลิงก์ใช้ไม่ได้ กรุณา<a href={requestPath}>ขออีเมลฉบับใหม่</a></p>
+      {!done && !completing && !canRequest && <p className="notice" role="status">{
+        emailStatus === "loading" ? "กำลังตรวจสอบบริการส่งอีเมล…"
+          : emailStatus === "disabled" ? "ยังไม่เปิดบริการส่งอีเมล กรุณาติดต่อพนักงานที่ร้าน"
+          : "ตรวจสอบบริการส่งอีเมลไม่ได้ กรุณาลองโหลดหน้านี้ใหม่หรือติดต่อร้าน"
+      }</p>}
+      {!done && (completing || canRequest) && (completing && !validToken
+        ? <p className="notice error" role="alert">ลิงก์ใช้ไม่ได้ {canRequest ? <a href={requestPath}>ขออีเมลฉบับใหม่</a> : "กรุณาติดต่อร้าน"}</p>
         : <form onSubmit={submit} aria-busy={pending}>
           <fieldset disabled={pending}>
             {!completing && <div className="field"><label htmlFor="recovery-email">อีเมลที่ใช้สมัคร</label>
@@ -77,8 +102,8 @@ export function AccountEmailForm({ purpose, token }: { purpose: "verify" | "rese
           </fieldset>
         </form>)}
       {error && <p className="notice error" role="alert">{error}</p>}
-      <p className="account-link"><a href="/login">กลับไปหน้าเข้าสู่ระบบ</a>
-        {completing && !done && validToken && <> · <a href={requestPath}>ขออีเมลฉบับใหม่</a></>}
+      <p className="account-link"><a href="/customer">กลับไปหน้าเข้าสู่ระบบสมาชิก</a>
+        {completing && !done && validToken && canRequest && <> · <a href={requestPath}>ขออีเมลฉบับใหม่</a></>}
       </p>
       <ShopContact />
     </section>

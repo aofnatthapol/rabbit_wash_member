@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
-import type { AccountRole } from "../shared/account";
+import type { AccountRole } from "../../shared/account";
+import { memberCodeSchema } from "../../shared/points";
 import { createAuth } from "./auth";
-import { readJson } from "./http";
+import { readJson } from "../http";
 
 export type AccountContext = {
   Bindings: Env;
@@ -38,12 +39,12 @@ accounts.get("/member/me", requireRole("member"), async (c) => {
 });
 
 accounts.get("/staff/members/:code", requireRole("staff", "admin"), async (c) => {
-  const code = c.req.param("code").trim().toUpperCase();
-  if (!/^RW-[0-9A-F]{12}$/.test(code)) return c.json({ error: "not_found" }, 404);
+  const code = memberCodeSchema.safeParse(c.req.param("code"));
+  if (!code.success) return c.json({ error: "not_found" }, 404);
   const member = await c.env.DB.prepare(`
     SELECT m.member_code AS memberCode, u.active
     FROM members m JOIN users u ON u.id = m.user_id WHERE m.member_code = ?
-  `).bind(code).first<{ memberCode: string; active: number }>();
+  `).bind(code.data).first<{ memberCode: string; active: number }>();
   if (!member) return c.json({ error: "not_found" }, 404);
   return c.json({ ...member, active: member.active === 1 });
 });

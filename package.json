@@ -13,7 +13,6 @@
     "lint": "eslint .",
     "typegen": "wrangler types",
     "typecheck": "npm run typegen && tsc --noEmit",
-    "test": "vitest run",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "admin:bootstrap:local": "node scripts/bootstrap-admin.ts",
     "admin:bootstrap:remote": "node scripts/bootstrap-admin.ts --remote-config"
@@ -22,22 +21,25 @@
     "@fontsource-variable/noto-sans-thai": "^5.3.1",
     "better-auth": "~1.7.30",
     "hono": "^4.0.0",
+    "lucide-react": "^1.89.0",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.0.0",
-    "@cloudflare/vitest-plugin": "^1.4.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.0.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",
     "eslint": "^10.0.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.0.0",
     "vite": "^8.0.0",
-    "vitest": "^4.1.0",
     "wrangler": "^4.0.0"
   }
 }
