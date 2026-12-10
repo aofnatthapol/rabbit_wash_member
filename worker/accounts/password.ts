@@ -34,7 +34,7 @@ passwords.post("/auth/password", requireRole("member", "staff", "admin"), async 
   ]);
   if (changed.results.length !== 1) return c.json({ error: "password_change_conflict" }, 409);
   // A revoked token cannot authenticate. Invalidate the browser cookie as well.
-  const logout = await createAuth(c.env).api.signOut({ headers: c.req.raw.headers, asResponse: true });
+  const logout = await createAuth(c.env, c.var.sessionArea).api.signOut({ headers: c.req.raw.headers, asResponse: true });
   for (const cookie of logout.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
   return c.json({ changed: true });
 });

@@ -2,7 +2,16 @@ import { z } from "zod";
 
 export const accountRoles = ["member", "staff", "admin"] as const;
 export type AccountRole = typeof accountRoles[number];
+export type AuthArea = "shop" | "customer";
 export const TERMS_VERSION = "2026-12-09";
+
+export function isAuthArea(value: unknown): value is AuthArea {
+  return value === "shop" || value === "customer";
+}
+
+export function accountArea(role: AccountRole): AuthArea {
+  return role === "member" ? "customer" : "shop";
+}
 
 export const emailSchema = z.string().trim().toLowerCase().max(254, "อีเมลยาวเกินไป")
   .pipe(z.email("กรอกอีเมลให้ถูกต้อง"));

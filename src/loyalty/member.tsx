@@ -19,31 +19,27 @@ function loadError(error: unknown, show: () => void, loginPath = "/customer") {
   else show();
 }
 
-export function MemberArea({ page }: { page: MemberPage }) {
-  if (page === "history") return <MemberHistory />;
-  if (page === "settings") return <div className="portal-form-page"><PasswordChange /></div>;
-  return <MemberDetails page={page} />;
-}
-
-function MemberDetails({ page }: { page: "card" | "rewards" | "account" }) {
+export function useMember(enabled: boolean) {
   const [member, setMember] = useState<Member>();
-  const [contact, setContact] = useState<string>();
   const [failed, setFailed] = useState(false);
-  const emailEnabled = useAccountEmailStatus(page === "account") === "enabled";
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     void request<Member>("/api/member/me", { signal: controller.signal }).then(setMember)
       .catch((error: unknown) => {
         if (!controller.signal.aborted) loadError(error, () => setFailed(true));
       });
-    if (page === "account") {
-      void request<{ contact: string }>("/api/shop", { signal: controller.signal })
-        .then((shop) => setContact(shop.contact)).catch(() => {});
-    }
     return () => controller.abort();
-  }, [page]);
+  }, [enabled]);
+  return { member, failed };
+}
 
+export function MemberArea({ page, member, failed }: {
+  page: Exclude<MemberPage, "settings">; member?: Member; failed: boolean;
+}) {
+  if (page === "history") return <MemberHistory />;
+  if (page === "password") return <div className="portal-form-page"><PasswordChange /></div>;
   if (!member) {
     return failed ? <div>
       <p role="alert" className="notice error">โหลดบัญชีไม่สำเร็จ</p>
@@ -52,6 +48,19 @@ function MemberDetails({ page }: { page: "card" | "rewards" | "account" }) {
   }
   if (page === "card") return <MembershipCard member={member} />;
   if (page === "rewards") return <MemberRewards member={member} />;
+  return <MemberProfile member={member} />;
+}
+
+function MemberProfile({ member }: { member: Member }) {
+  const [contact, setContact] = useState<string>();
+  const emailEnabled = useAccountEmailStatus() === "enabled";
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<{ contact: string }>("/api/shop", { signal: controller.signal })
+      .then((shop) => setContact(shop.contact)).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   return <section className="card member-profile portal-form-page">
     <h2 className="app-section-title"><UserRound size={20} aria-hidden="true" />ข้อมูลติดต่อ</h2>
     <dl>
@@ -77,27 +86,27 @@ function MembershipCard({ member }: { member: Member }) {
     return () => { cancelled = true; };
   }, [code]);
 
-  return <section className="membership-card" aria-label="บัตรสมาชิก Rabbit Wash Member">
-    <div className="membership-wordmark"><img src="/rabbit-wash.png" alt="" width="52" height="52" /><strong>Rabbit Wash Member</strong></div>
-    <div className="membership-body">
-      <dl className="membership-details">
-        <div><dt>รหัสสมาชิก</dt><dd className="member-code">{code}</dd></div>
-        <div><dt>แต้มสะสม</dt><dd className="membership-points"><strong>{number.format(member.points)}</strong> แต้ม</dd></div>
-      </dl>
+  return <section className="membership-card-wrap" aria-label="บัตรสมาชิก Rabbit Wash Member">
+    <div className="membership-card">
+      <div className="membership-wordmark"><img src="/rabbit-wash.png" alt="" width="52" height="52" /><strong>Rabbit Wash Member</strong></div>
       {qr ? <button className="membership-qr" type="button" aria-haspopup="dialog" aria-label="ขยาย QR Code รหัสสมาชิก" onClick={() => dialog.current?.showModal()}>
         <img src={qr} width="144" height="144" alt="QR Code รหัสสมาชิก" />
         <span><ScanLine size={15} aria-hidden="true" />ขยาย QR</span>
       </button> : <p className="membership-qr-status" role={qrFailed ? "alert" : "status"}>
         {qrFailed ? "แสดง QR ไม่สำเร็จ ใช้รหัสสมาชิกได้" : "กำลังสร้าง QR Code…"}
       </p>}
+      <dl className="membership-details">
+        <div><dt>รหัสสมาชิก</dt><dd className="member-code">{code}</dd></div>
+        <div><dt>แต้มสะสม</dt><dd className="membership-points"><strong>{number.format(member.points)}</strong> แต้ม</dd></div>
+      </dl>
     </div>
-    <p className="membership-instructions">แสดงบัตรนี้ให้พนักงานสแกนหรือใช้รหัสสมาชิก</p>
     <dialog ref={dialog} className="card reward-dialog member-scan-dialog" aria-labelledby="member-scan-heading">
       <h2 id="member-scan-heading">QR Code รหัสสมาชิก</h2>
       {qr && <img src={qr} width="280" height="280" alt="QR Code รหัสสมาชิกสำหรับพนักงาน" />}
       <strong className="member-code">{code}</strong>
       <form method="dialog" className="mt-4"><button className="button wide" type="submit">ปิด</button></form>
     </dialog>
+    <p className="membership-instructions">แสดงบัตรนี้ให้พนักงานสแกนหรือใช้รหัสสมาชิก</p>
   </section>;
 }
 
@@ -199,7 +208,7 @@ export function PasswordChange({ shop = false }: { shop?: boolean }) {
     }
     setPending(true);
     try {
-      await request("/api/auth/password", json("POST", result.data));
+      await request("/api/auth/password?area=" + (shop ? "shop" : "customer"), json("POST", result.data));
       location.replace(loginPath + "?passwordChanged=1");
     } catch (reason) {
       loadError(reason, () => setError(reason instanceof ApiError && reason.code === "invalid_current_password"

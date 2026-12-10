@@ -1,30 +1,36 @@
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
-import type { AccountRole } from "../../shared/account";
+import { isAuthArea, type AccountRole, type AuthArea } from "../../shared/account";
 import { memberCodeSchema } from "../../shared/points";
-import { createAuth } from "./auth";
+import { readAuthSession } from "./auth";
 import { readJson } from "../http";
 
 export type AccountContext = {
   Bindings: Env;
-  Variables: { userId: string; sessionId: string };
+  Variables: { userId: string; sessionId: string; sessionArea?: AuthArea };
 };
 
 const accounts = new Hono<AccountContext>();
 
 export const requireRole = (...roles: AccountRole[]) => createMiddleware<AccountContext>(async (c, next) => {
-  const { response: session, headers } = await createAuth(c.env).api.getSession({
-    headers: c.req.raw.headers,
-    returnHeaders: true,
-  });
-  if (!session?.user.active) return c.json({ error: "sign_in_required" }, 401);
+  const requested = c.req.query("area");
+  const fixedArea = roles.includes("member") ? (roles.length === 1 ? "customer" : undefined) : "shop";
+  if (!fixedArea && requested !== undefined && !isAuthArea(requested)) return c.json({ error: "invalid_login_area" }, 400);
+  const area = fixedArea ?? (isAuthArea(requested) ? requested : undefined);
+  const active = await readAuthSession(c.env, c.req.raw.headers, area);
+  if (!active) {
+    if (fixedArea && await readAuthSession(c.env, c.req.raw.headers)) return c.json({ error: "forbidden" }, 403);
+    return c.json({ error: "sign_in_required" }, 401);
+  }
+  const { session, headers } = active;
   if (!session.user.role || !roles.includes(session.user.role)) {
     return c.json({ error: "forbidden" }, 403);
   }
   for (const cookie of headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
   c.set("userId", session.user.id);
   c.set("sessionId", session.session.id);
+  c.set("sessionArea", active.area);
   await next();
 });
 

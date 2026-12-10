@@ -25,9 +25,11 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
   const [issues, setIssues] = useState<Partial<Record<Field, string[]>>>({});
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  const justRegistered = !signup && new URLSearchParams(location.search).get("registered") === "1";
+  const query = new URLSearchParams(location.search);
+  const justRegistered = !signup && query.get("registered") === "1";
+  const signInRequired = !signup && query.get("signin") === "required";
   const emailEnabled = useAccountEmailStatus(mode === "customer") === "enabled";
-  const passwordChanged = !signup && new URLSearchParams(location.search).get("passwordChanged") === "1";
+  const passwordChanged = !signup && query.get("passwordChanged") === "1";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +64,7 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
       if (signup) {
         location.assign("/customer?registered=1");
       } else {
-        const session = await request<Session>("/api/auth/session");
+        const session = await request<Session>("/api/auth/session?area=" + mode);
         location.replace(accountPath(session.user.role));
       }
     } catch (error) {
@@ -98,6 +100,9 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
         </div>
         {justRegistered && <p role="status" className="notice success">สมัครสมาชิกสำเร็จแล้ว กรุณาเข้าสู่ระบบ{emailEnabled && " และตรวจอีเมลเพื่อยืนยันบัญชี"}</p>}
         {passwordChanged && <p role="status" className="notice success">เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่</p>}
+        {signInRequired && <p role="status" className="notice">
+          {shop ? "กรุณาใช้บัญชีร้านเพื่อเปิดแดชบอร์ดและให้แต้ม" : "กรุณาเข้าสู่ระบบด้วยบัญชีสมาชิก"}
+        </p>}
         {message && <p role="alert" className="notice error">{message}</p>}
         <form onSubmit={submit} noValidate aria-busy={pending}>
           <fieldset disabled={pending}>

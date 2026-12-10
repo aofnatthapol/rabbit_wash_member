@@ -1,38 +1,41 @@
-import { useEffect, useState } from "react";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ArrowLeft, ChevronRight, LogOut, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { accountArea, type AuthArea } from "../shared/account";
 import { accountPath, type Session } from "./account/account-form";
 import { ApiError, json, request } from "./api";
 import { BackOffice } from "./loyalty/back-office";
-import { MemberArea } from "./loyalty/member";
-import { dashboardPages, memberPages, type PortalRoute } from "./portal-routes";
+import { MemberArea, useMember } from "./loyalty/member";
+import { dashboardPages, dashboardSettings, memberPages, memberSettings, type PortalRoute } from "./portal-routes";
 
 export function Portal({ route }: { route: PortalRoute }) {
   const memberArea = route.area === "member";
+  const area: AuthArea = memberArea ? "customer" : "shop";
   const loginPath = memberArea ? "/customer" : "/login";
   const [session, setSession] = useState<Session>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
+  const { member, failed: memberFailed } = useMember(session?.user.role === "member");
 
   useEffect(() => {
     const controller = new AbortController();
-    void request<Session>("/api/auth/session", { signal: controller.signal }).then((data) => {
-      const target = accountPath(data.user.role);
-      if (target !== (memberArea ? "/member" : "/dashboard")) location.replace(target);
+    const loginRequired = loginPath + "?signin=required";
+    void request<Session>("/api/auth/session?area=" + area, { signal: controller.signal }).then((data) => {
+      if (accountArea(data.user.role) !== area) location.replace(loginRequired);
       else setSession(data);
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
-      if (error instanceof ApiError && error.status === 401) location.replace(loginPath);
+      if (error instanceof ApiError && error.status === 401) location.replace(loginRequired);
       else setLoadFailed(true);
     });
     return () => controller.abort();
-  }, [loginPath, memberArea]);
+  }, [area, loginPath]);
 
   async function logout() {
     setLogoutFailed(false);
     setSigningOut(true);
     try {
-      await request("/api/auth/logout", json("POST", {}));
+      await request("/api/auth/logout?area=" + area, json("POST", {}));
       location.replace(loginPath);
     } catch {
       setLogoutFailed(true);
@@ -52,26 +55,40 @@ export function Portal({ route }: { route: PortalRoute }) {
     <span className="app-brand-mark"><img src="/rabbit-wash.png" alt="" width="48" height="48" /></span>
     <span><strong>Rabbit Wash Member</strong><small>{memberArea ? "สมาชิก" : "ระบบจัดการร้าน"}</small></span>
   </a>;
-  const signOut = <button type="button" className="button secondary app-signout" onClick={() => void logout()} disabled={signingOut}>
-    <LogOut size={17} aria-hidden="true" /><span>{signingOut ? "กำลังออกจากระบบ…" : "ออกจากระบบ"}</span>
+  const signOut = <button type="button" className="settings-option settings-signout" onClick={() => void logout()} disabled={signingOut}>
+    <LogOut size={19} aria-hidden="true" /><span>{signingOut ? "กำลังออกจากระบบ…" : "ออกจากระบบ"}</span>
   </button>;
   const logoutNotice = logoutFailed && <p role="alert" className="notice error">ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง</p>;
+  const settingsPath = memberArea ? "/member/settings" : "/dashboard/settings";
+  const settingsDetail = route.path.startsWith(settingsPath + "/");
+  const settingsBack = settingsDetail && <a href={settingsPath} className="settings-back">
+    <ArrowLeft size={17} aria-hidden="true" />กลับไปตั้งค่า
+  </a>;
   const navigation = <nav className="portal-navigation" aria-label={memberArea ? "เมนูสมาชิก" : "เมนูร้านค้า"}>
-    {(memberArea ? memberPages : dashboardPages).map(({ path, label, icon: Icon }) =>
-      <a key={path} href={path} aria-current={path === route.path ? "page" : undefined}>
+    {(memberArea ? memberPages.filter((item) => item.page !== "account") : dashboardPages).map(({ path, label, icon: Icon }) =>
+      <a key={path} href={path} aria-current={path === route.path || (settingsDetail && path === settingsPath) ? "page" : undefined}>
         <Icon size={19} aria-hidden="true" /><span>{label}</span>
       </a>)}
   </nav>;
 
   if (route.area === "member") return <div className="app-shell member-shell">
-    <header className="member-topbar"><div>{brand}{signOut}</div></header>
+    <header className="member-topbar"><div>{brand}
+      <div className="member-header-actions">
+        <a className="button secondary account-icon" href="/member/account" aria-label="ข้อมูลบัญชี"
+          aria-current={route.page === "account" ? "page" : undefined}>
+          <UserRound size={21} aria-hidden="true" />
+        </a>
+      </div>
+    </div></header>
     <main className="member-content">
       {logoutNotice}
       <div className="member-title">
         <h1>{route.title}</h1>
         {navigation}
       </div>
-      <MemberArea page={route.page} />
+      {settingsBack}
+      {route.page === "settings" ? <SettingsMenu signOut={signOut} /> :
+        <MemberArea page={route.page} member={member} failed={memberFailed} />}
     </main>
   </div>;
 
@@ -87,12 +104,27 @@ export function Portal({ route }: { route: PortalRoute }) {
           <p className="staff-role"><ShieldCheck size={15} aria-hidden="true" />{admin ? "ผู้ดูแลระบบ" : "พนักงาน"}</p>
           <h1>{route.title}</h1>
         </div>
-        {signOut}
       </header>
       {logoutNotice}
-      <BackOffice admin={admin} area={route.page} accounts={<AdminAccounts />} />
+      {settingsBack}
+      {route.page === "settings" ? <SettingsMenu shop signOut={signOut} /> :
+        <BackOffice admin={admin} area={route.page} accounts={<AdminAccounts />} />}
     </main>
   </div>;
+}
+
+function SettingsMenu({ shop = false, signOut }: { shop?: boolean; signOut: ReactNode }) {
+  const options = shop ? dashboardSettings : memberSettings;
+  return <ul className="card portal-form-page settings-menu" role="list">
+    {options.map((item) => <li key={item.path}><SettingsOption item={item} /></li>)}
+    <li>{signOut}</li>
+  </ul>;
+}
+
+function SettingsOption({ item: { path, title, icon: Icon } }: { item: { path: string; title: string; icon: LucideIcon } }) {
+  return <a href={path} className="settings-option">
+    <Icon size={19} aria-hidden="true" />{title}<ChevronRight className="settings-chevron" size={18} aria-hidden="true" />
+  </a>;
 }
 
 function LoadError() {

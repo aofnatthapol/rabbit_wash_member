@@ -30,13 +30,14 @@ function errorMessage(error: unknown) {
   return "ระบบขัดข้องชั่วคราว กรุณาลองอีกครั้ง";
 }
 
-export function BackOffice({ admin, area, accounts }: { admin: boolean; area: DashboardPage; accounts: ReactNode }) {
+export function BackOffice({ admin, area, accounts }: { admin: boolean; area: Exclude<DashboardPage, "settings">; accounts: ReactNode }) {
   if (area === "account") return <DashboardAccounts admin={admin} accounts={accounts} />;
-  if (area === "overview" || area === "settings") return <DashboardSummary page={area} admin={admin} />;
+  if (area === "password") return <div className="portal-form-page"><PasswordChange shop /></div>;
+  if (area === "overview" || area === "shop-contact") return <DashboardSummary page={area} admin={admin} />;
   return <LoyaltyWorkspace admin={admin} page={area} />;
 }
 
-function DashboardSummary({ page, admin }: { page: "overview" | "settings"; admin: boolean }) {
+function DashboardSummary({ page, admin }: { page: "overview" | "shop-contact"; admin: boolean }) {
   const [dashboard, setDashboard] = useState<Dashboard>();
   const [summaryError, setSummaryError] = useState("");
   useEffect(() => {
@@ -48,7 +49,7 @@ function DashboardSummary({ page, admin }: { page: "overview" | "settings"; admi
   const summaryState = <p className={summaryError ? "notice error" : "text-sm text-muted"} role={summaryError ? "alert" : "status"}>
     {summaryError || "กำลังโหลดข้อมูลร้าน…"}
   </p>;
-  if (page === "settings") return <div className="portal-form-page">
+  if (page === "shop-contact") return <div className="portal-form-page">
     {!dashboard ? summaryState : admin ? <AdminSetup mode="shop" contact={dashboard.contact}
       onSaved={(contact) => setDashboard((current) => current && ({ ...current, contact: contact ?? current.contact }))} />
       : <section className="card"><h2>ช่องทางติดต่อร้าน</h2><p className="shop-contact">{dashboard.contact || "ติดต่อพนักงานที่หน้าร้าน"}</p></section>}
@@ -69,7 +70,7 @@ function DashboardSummary({ page, admin }: { page: "overview" | "settings"; admi
         </section>
       </div> : summaryState}
       <div className="dashboard-shortcuts">
-        <a href="/dashboard/members" className="card"><UsersRound size={20} aria-hidden="true" />ค้นหาสมาชิกและรับแต้ม<ArrowRight size={17} aria-hidden="true" /></a>
+        <a href="/dashboard/members" className="card"><UsersRound size={20} aria-hidden="true" />ค้นหาสมาชิกและให้แต้ม<ArrowRight size={17} aria-hidden="true" /></a>
         <a href="/dashboard/rewards" className="card"><Gift size={20} aria-hidden="true" />แลกซักฟรี<ArrowRight size={17} aria-hidden="true" /></a>
         <a href="/dashboard/history" className="card"><Clock3 size={20} aria-hidden="true" />ดูประวัติแต้ม<ArrowRight size={17} aria-hidden="true" /></a>
       </div>
@@ -80,12 +81,13 @@ function DashboardSummary({ page, admin }: { page: "overview" | "settings"; admi
 
 function DashboardAccounts({ admin, accounts }: { admin: boolean; accounts: ReactNode }) {
   const [accountsVersion, setAccountsVersion] = useState(0);
+  if (!admin) return <section className="card portal-form-page">
+    <h2>บัญชีพนักงาน</h2>
+    <a href="/dashboard/settings/password">จัดการรหัสผ่านบัญชีของฉัน</a>
+  </section>;
   return <div className="admin-stack">
-    {admin && <>
-      <AdminSetup mode="staff" onSaved={() => setAccountsVersion((value) => value + 1)} />
-      <div key={accountsVersion}>{accounts}</div>
-    </>}
-    <div className="portal-form-page"><PasswordChange shop /></div>
+    <AdminSetup mode="staff" onSaved={() => setAccountsVersion((value) => value + 1)} />
+    <div key={accountsVersion}>{accounts}</div>
   </div>;
 }
 
@@ -93,7 +95,7 @@ function LoyaltyWorkspace({ admin, page }: { admin: boolean; page: LoyaltyPage }
   const [selected, setSelected] = useState(() => memberCodeSchema.safeParse(new URLSearchParams(location.search).get("member")).data ?? "");
   const guidance = { members: "เลือกสมาชิกเพื่อบันทึกแต้ม", history: "เลือกสมาชิกเพื่อดูประวัติ", rewards: "เลือกสมาชิกเพื่อแลกรางวัล" };
   return <div className="loyalty-layout">
-    <Directory selected={selected} onSelect={setSelected} />
+    <Directory selected={selected} onSelect={setSelected} awardPoints={page === "members"} />
     {selected ? <MemberPoints key={selected} code={selected} admin={admin} page={page} /> : <section className="card member-workspace">
       <h2 className="app-section-title"><ClipboardList size={20} aria-hidden="true" />รายการแต้ม</h2>
       <div className="app-empty">
@@ -163,7 +165,7 @@ function CustomerLink() {
   </section>;
 }
 
-function Directory({ selected, onSelect }: { selected: string; onSelect: (code: string) => void }) {
+function Directory({ selected, onSelect, awardPoints }: { selected: string; onSelect: (code: string) => void; awardPoints: boolean }) {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState({ value: "", count: 0 });
   const [page, setPage] = useState<Page<Member>>();
@@ -212,7 +214,9 @@ function Directory({ selected, onSelect }: { selected: string; onSelect: (code: 
             <th scope="row"><strong>{member.memberCode}</strong></th>
             <td><span className={member.active ? "status-pill active" : "status-pill"}>{member.active ? "ใช้งานอยู่" : "ปิดบัญชี"}</span></td>
             <td><button className="button secondary" type="button" aria-current={selected === member.memberCode ? "true" : undefined}
-              onClick={() => onSelect(member.memberCode)} aria-label={"เปิดสมาชิก " + member.memberCode}>เปิด <ArrowRight size={15} aria-hidden="true" /></button></td>
+              onClick={() => onSelect(member.memberCode)} aria-label={(awardPoints ? "ให้แต้มสมาชิก " : "เปิดสมาชิก ") + member.memberCode}>
+              {awardPoints ? "ให้แต้ม" : "เปิด"} <ArrowRight size={15} aria-hidden="true" />
+            </button></td>
           </tr>
         )}</tbody>
       </table>
@@ -309,7 +313,7 @@ function MemberPoints({ code, admin, page }: { code: string; admin: boolean; pag
         <span className={member.active ? "status-pill active" : "status-pill"}>{member.active ? "ใช้งานอยู่" : "ปิดบัญชี"}</span>
       </div>
       <nav className="member-workspace-links" aria-label="รายการของสมาชิกนี้">
-        {page !== "members" && <a href={"/dashboard/members?member=" + encodeURIComponent(code)}>รับแต้ม</a>}
+        {page !== "members" && <a href={"/dashboard/members?member=" + encodeURIComponent(code)}>ให้แต้ม</a>}
         {page !== "rewards" && <a href={"/dashboard/rewards?member=" + encodeURIComponent(code)}>แลกรางวัล</a>}
         {page !== "history" && <a href={"/dashboard/history?member=" + encodeURIComponent(code)}>ดูประวัติ</a>}
       </nav>
@@ -375,7 +379,7 @@ function PointForms({ member, redeem, admin, disabled, confirm }: {
         <p>เลือกเฉพาะบริการที่ชำระเงิน ซักฟรีจากรางวัลไม่ได้แต้ม</p>
         <div className="actions"><label className="checkbox"><input type="checkbox" name="wash" />ซัก +1</label>
           <label className="checkbox"><input type="checkbox" name="dry" />อบ +1</label></div>
-        <button className="button" type="submit">รับแต้ม</button>
+        <button className="button" type="submit">ให้แต้ม</button>
       </>}
     </fieldset></form>
     {admin && !redeem && <details><summary>ปรับแต้ม</summary><form onSubmit={(event) => {

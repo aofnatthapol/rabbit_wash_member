@@ -121,7 +121,6 @@
   .app-brand strong, .app-brand small { @apply block; line-height: 1.18; }
   .app-brand strong { font-family: Georgia, serif; font-size: 1.05rem; letter-spacing: .01em; }
   .app-brand small { @apply mt-1 text-xs font-medium text-muted; }
-  .app-signout { @apply px-3 text-sm whitespace-nowrap; }
   .app-icon { @apply grid size-11 shrink-0 place-items-center rounded-xl bg-mint text-forest; }
   .app-section-title { @apply flex items-center gap-2.5; }
   .app-section-title svg { @apply shrink-0 text-forest; }
@@ -144,7 +143,10 @@
   .member-shell { background: linear-gradient(180deg, var(--color-paper), var(--color-cream) 24rem); }
   .member-topbar { @apply border-b border-line bg-paper; }
   .member-topbar > div, .member-content { inline-size: min(calc(100% - 2rem), 71rem); margin-inline: auto; }
-  .member-topbar > div { @apply flex flex-wrap items-center justify-between gap-2 py-3; max-inline-size: 56rem; }
+  .member-topbar > div { @apply grid items-center gap-2 py-3; grid-template-columns: minmax(0, 1fr) auto; max-inline-size: 56rem; }
+  .member-header-actions { @apply flex items-center gap-1.5 sm:gap-2.5; }
+  .account-icon { @apply min-w-11 px-0; }
+  .account-icon[aria-current="page"] { @apply border-wanderlust-green bg-mint; }
   .member-content { max-inline-size: 56rem; padding-block: clamp(1.35rem, 4.5vw, 3.5rem) 3rem; }
   .member-title { @apply mb-5 flex flex-wrap items-center justify-between gap-3; }
   .portal-navigation { @apply flex items-stretch gap-0.5; }
@@ -154,32 +156,69 @@
   .portal-navigation a[aria-current="page"] { @apply bg-mint text-ink; }
   .member-title .portal-navigation { @apply flex-wrap rounded-xl border border-line bg-paper p-1; }
   .portal-form-page { @apply min-w-0 w-full max-w-2xl; }
+  .settings-menu { @apply list-none p-0; }
+  .settings-menu > li + li { @apply border-t border-line; }
+  .settings-option { @apply flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left font-semibold text-forest no-underline; }
+  .settings-menu li:first-child .settings-option { @apply rounded-t-2xl; }
+  .settings-menu li:last-child .settings-option { @apply rounded-b-2xl; }
+  .settings-option:hover { @apply bg-mint; }
+  .settings-option svg { @apply shrink-0; }
+  .settings-chevron { @apply ml-auto; }
+  .settings-back { @apply mb-3 inline-flex min-h-11 items-center gap-2.5 text-sm text-forest; }
+  .settings-signout { color: #a12632; cursor: pointer; }
+  .settings-signout:hover { background: #fdf0f1; }
+  .settings-signout:disabled { @apply text-muted; background: transparent; cursor: wait; }
 
+  .membership-card-wrap { @apply mx-auto w-full max-w-[34rem]; container-type: inline-size; }
   .membership-card {
-    @apply relative isolate grid gap-4 overflow-hidden rounded-3xl border border-wanderlust-green text-ink;
-    background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--color-cream) 60%, var(--color-matcha)), transparent 75%),
-      linear-gradient(125deg, var(--color-matcha), var(--color-wanderlust-green));
-    box-shadow: 0 14px 36px color-mix(in srgb, var(--color-forest-dark) 14%, transparent);
-    padding: clamp(1.25rem, 4vw, 2rem);
+    @apply relative isolate grid overflow-hidden border border-mountain text-ink;
+    aspect-ratio: 85.60 / 53.98;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    justify-items: start;
+    gap: 1.4cqi;
+    border-radius: 3.7cqi;
+    background: linear-gradient(135deg, var(--color-paper), var(--color-cream) 54%, var(--color-mint));
+    box-shadow: 0 12px 30px color-mix(in srgb, var(--color-forest-dark) 14%, transparent);
+    padding: 4.5cqi 5.5cqi;
+  }
+  .membership-card::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 37%;
+    z-index: -2;
+    background: url("/member-woodland-watercolor.jpg") right bottom / cover no-repeat;
+    filter: saturate(.69);
+    opacity: .66;
+    mask-image: linear-gradient(to right, transparent, black 49%);
   }
   .membership-card::before {
-    @apply pointer-events-none absolute inset-1.5 rounded-[1.15rem] border border-cream/60;
     content: "";
+    position: absolute;
+    inset: 1.5cqi;
+    z-index: -1;
+    border: 1px solid color-mix(in srgb, var(--color-paper) 74%, transparent);
+    border-radius: 2.65cqi;
+    pointer-events: none;
   }
-  .membership-wordmark { @apply flex items-center gap-2.5; }
-  .membership-wordmark img { @apply size-10 shrink-0 rounded-lg bg-cream/75 sm:size-12; }
-  .membership-wordmark strong { font: bold clamp(1.05rem, 3.5vw, 1.45rem)/1.2 Georgia, serif; }
-  .membership-body { @apply grid items-center gap-3; grid-template-columns: minmax(0, 1fr) minmax(5rem, 28%); }
-  .membership-details { @apply grid gap-2 sm:gap-4; }
-  .membership-details dt { @apply text-xs font-semibold text-forest sm:text-sm; }
+  .membership-wordmark { @apply flex min-w-0 items-center; gap: 1.6cqi; }
+  .membership-wordmark img { @apply shrink-0; inline-size: 7cqi; block-size: auto; }
+  .membership-wordmark strong { font: bold clamp(.75rem, 4.25cqi, 1.45rem)/1.1 Georgia, serif; }
+  .membership-details { @apply grid min-w-0; gap: 1.45cqi; max-inline-size: 55cqi; }
+  .membership-details dt { @apply font-semibold text-forest; font-size: clamp(.69rem, 2.65cqi, .88rem); line-height: 1.3; }
   .membership-details dd { @apply m-0; }
-  .membership-details .member-code { font-size: clamp(.9rem, 3.6vw, 1.75rem); font-variant-numeric: tabular-nums; }
-  .membership-points { @apply wrap-anywhere text-sm sm:text-base; }
-  .membership-points strong { @apply font-bold tabular-nums; font-size: clamp(1.85rem, 6vw, 4rem); line-height: 1.1; }
-  .membership-qr { @apply grid w-full max-w-40 gap-1 justify-self-end rounded-xl bg-white p-1.5 text-forest-dark sm:p-2.5; cursor: pointer; }
-  .membership-qr img { @apply aspect-square h-auto w-full; }
-  .membership-qr span { @apply flex items-center justify-center gap-1 text-xs font-bold; }
+  .membership-details .member-code { font-size: clamp(.8rem, 3.65cqi, 1.25rem); line-height: 1.25; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .membership-points { @apply wrap-anywhere; font-size: clamp(.75rem, 2.8cqi, .93rem); line-height: 1.2; }
+  .membership-points strong { @apply font-medium tabular-nums; font-size: clamp(1.5rem, 7.5cqi, 2.65rem); line-height: 1; }
+  .membership-qr, .membership-qr-status { @apply self-center; }
+  .membership-qr { @apply flex items-center rounded-lg text-forest-dark; gap: 1.6cqi; cursor: pointer; }
+  .membership-qr:focus-visible { outline-offset: 2px; }
+  .membership-qr img { @apply aspect-square h-auto rounded-lg border border-bear bg-white; inline-size: clamp(3.2rem, 20cqi, 6.25rem); }
+  .membership-qr span { @apply flex items-center justify-center gap-1 font-bold; font-size: clamp(.625rem, 2.4cqi, .78rem); }
+  .membership-qr svg { @apply shrink-0; width: 1em; height: 1em; }
   .membership-qr-status, .membership-instructions { @apply text-xs font-medium text-forest-dark sm:text-sm; }
+  .membership-qr-status { @apply rounded-lg bg-paper p-1.5 text-center; }
+  .membership-instructions { @apply mt-3 text-center; }
   .member-scan-dialog { @apply text-center; }
   .member-scan-dialog img { @apply mx-auto my-2 max-w-full; height: auto; }
   .reward-progress { @apply border-t border-line pt-3 text-sm text-muted; }
@@ -266,11 +305,10 @@
   .reverse-form .actions { @apply items-end; }
 
   @media (max-width: 27rem) {
-    .member-topbar .app-brand { @apply gap-2; }
-    .member-topbar .app-brand-mark { @apply size-10; }
-    .member-topbar .app-brand strong { font-size: .93rem; }
-    .member-topbar .app-signout span { @apply sr-only; }
-    .member-topbar .app-signout { @apply min-w-11; }
+    .member-topbar .app-brand { @apply gap-1.5; }
+    .member-topbar .app-brand-mark, .member-topbar .app-brand-mark img { @apply size-8; }
+    .member-topbar .app-brand strong { font-size: .88rem; }
+    .member-topbar .app-brand small { @apply hidden; }
   }
 
   @media (max-width: 57.999rem) {
