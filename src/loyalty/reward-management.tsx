@@ -39,7 +39,7 @@ export function RewardManagement() {
     setRevision((value) => value + 1);
   }
 
-  return <div className="reward-management">
+  return <div className={"reward-management" + (editing !== undefined ? " is-editing" : "")}>
     {message && <p role="status" className="notice success">{message}</p>}
     {editing !== undefined && <RewardEditor key={editing?.id ?? "new"} reward={editing}
       onCancel={() => setEditing(undefined)} onReload={reload}
@@ -60,11 +60,14 @@ export function RewardManagement() {
       </> : !items ? <p role="status">กำลังโหลดรางวัล…</p> : items.length === 0 ?
         <p className="empty-state">ยังไม่มีรางวัล</p> :
         <ul className="account-list reward-management-list">
-          {items.map((item) => <li key={item.id}>
-            <div>
+          {items.map((item) => <li key={item.id} className={editing?.id === item.id ? "reward-being-edited" : undefined}>
+            <div className="managed-reward-details">
               <strong>{item.name}</strong>
               {item.description && <small>{item.description}</small>}
-              <small>{number.format(item.cost)} แต้ม · {item.active ? "เปิดให้แลก" : "ปิดการแลก"}</small>
+              <div className="managed-reward-meta">
+                <span>{number.format(item.cost)} แต้ม</span>
+                <span className={item.active ? "status-pill active" : "status-pill"}>{item.active ? "เปิดให้แลก" : "ปิดการแลก"}</span>
+              </div>
             </div>
             {editing === undefined && <button className="button secondary" type="button" aria-label={"แก้ไข " + item.name}
               onClick={() => { setMessage(""); setEditing(item); }}><Pencil size={16} aria-hidden="true" />แก้ไข</button>}
@@ -125,7 +128,7 @@ function RewardEditor({ reward, onSaved, onCancel, onReload }: {
               <option value="">รางวัลทั่วไป</option><option value="wash">ซัก</option><option value="dry">อบ</option>
             </select></div>
         </div>
-        <label className="checkbox"><input type="checkbox" name="active" defaultChecked={reward ? Boolean(reward.active) : true} />เปิดให้แลก</label>
+        <label className="checkbox reward-enabled-option"><input type="checkbox" name="active" defaultChecked={reward ? Boolean(reward.active) : true} />เปิดให้แลก</label>
       </fieldset>
       <div className="actions">
         {changed ? <button type="button" className="button" onClick={onReload}>โหลดรายการล่าสุด</button> :

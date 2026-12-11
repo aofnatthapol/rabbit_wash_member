@@ -64,6 +64,7 @@ export function Portal({ route }: { route: PortalRoute }) {
   const settingsBack = settingsDetail && <a href={settingsPath} className="settings-back">
     <ArrowLeft size={17} aria-hidden="true" />กลับไปตั้งค่า
   </a>;
+  const skipNavigation = <a className="skip-navigation" href="#portal-main">ข้ามไปเนื้อหา</a>;
   const navigation = <nav className="portal-navigation" aria-label={memberArea ? "เมนูสมาชิก" : "เมนูร้านค้า"}>
     {(memberArea ? memberPages.filter((item) => item.page !== "account") : dashboardPages).map(({ path, label, icon: Icon }) =>
       <a key={path} href={path} aria-current={path === route.path || (settingsDetail && path === settingsPath) ||
@@ -73,7 +74,8 @@ export function Portal({ route }: { route: PortalRoute }) {
   </nav>;
 
   if (route.area === "member") return <div className="app-shell member-shell">
-    <header className="member-topbar"><div>{brand}
+    {skipNavigation}
+    <header className="member-topbar"><div>{brand}{navigation}
       <div className="member-header-actions">
         <a className="button secondary account-icon" href="/member/account" aria-label="ข้อมูลบัญชี"
           aria-current={route.page === "account" ? "page" : undefined}>
@@ -81,11 +83,10 @@ export function Portal({ route }: { route: PortalRoute }) {
         </a>
       </div>
     </div></header>
-    <main className="member-content">
+    <main className="member-content" id="portal-main" tabIndex={-1}>
       {logoutNotice}
       <div className="member-title">
-        <h1>{route.title}</h1>
-        {navigation}
+        <h1 id="member-page-title">{route.title}</h1>
       </div>
       {settingsBack}
       {route.page === "settings" ? <SettingsMenu signOut={signOut} /> :
@@ -95,16 +96,15 @@ export function Portal({ route }: { route: PortalRoute }) {
 
   const admin = session.user.role === "admin";
   return <div className="app-shell staff-shell">
+    {skipNavigation}
     <aside className="staff-sidebar">
       {brand}
       {navigation}
+      <p className="staff-role"><ShieldCheck size={15} aria-hidden="true" />{admin ? "ผู้ดูแลระบบ" : "พนักงาน"}</p>
     </aside>
-    <main className="staff-content">
+    <main className="staff-content" id="portal-main" tabIndex={-1}>
       <header className="staff-title">
-        <div>
-          <p className="staff-role"><ShieldCheck size={15} aria-hidden="true" />{admin ? "ผู้ดูแลระบบ" : "พนักงาน"}</p>
-          <h1>{route.title}</h1>
-        </div>
+        <h1>{route.title}</h1>
       </header>
       {logoutNotice}
       {settingsBack}

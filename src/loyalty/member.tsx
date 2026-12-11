@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, ChevronDown, CircleHelp, Clock3, Gift, LockKeyhole, Plus, UserRound } from "lucide-react";
+import { ArrowRight, ChevronDown, CircleHelp, Clock3, Gift, LockKeyhole, Plus, Store, UserRound } from "lucide-react";
 import { z } from "zod";
 import { passwordChangeSchema } from "../../shared/account";
 import type { PointEntry, Reward } from "../../shared/points";
@@ -46,7 +46,10 @@ export function MemberArea({ page, member, failed }: {
       <button className="button secondary" type="button" onClick={() => location.reload()}>ลองอีกครั้ง</button>
     </div> : <p role="status">กำลังโหลดบัญชีสมาชิก…</p>;
   }
-  if (page === "card") return <MembershipCard member={member} />;
+  if (page === "card") return <div className="member-home">
+    <MembershipCard member={member} />
+    <MemberHistory compact />
+  </div>;
   if (page === "rewards") return <MemberRewards member={member} />;
   return <MemberProfile member={member} />;
 }
@@ -61,16 +64,21 @@ function MemberProfile({ member }: { member: Member }) {
     return () => controller.abort();
   }, []);
 
-  return <section className="card member-profile portal-form-page">
-    <h2 className="app-section-title"><UserRound size={20} aria-hidden="true" />ข้อมูลติดต่อ</h2>
-    <dl>
-      <div><dt>อีเมล</dt><dd>{member.email}</dd></div>
-      <div className="member-email-status"><dt>สถานะอีเมล</dt><dd><span className={member.emailVerified ? "status-pill active" : "status-pill pending"}>{member.emailVerified ? "ยืนยันแล้ว" : "ยังไม่ได้ยืนยัน"}</span>
-        {emailEnabled && !member.emailVerified && <a href="/verify-email">ขออีเมลยืนยัน</a>}</dd></div>
-      <div><dt>เบอร์โทร</dt><dd>{member.phone}</dd></div>
-      <div><dt>ติดต่อร้าน</dt><dd className="shop-contact">{contact || "ติดต่อพนักงานที่ร้าน Rabbit Wash"}</dd></div>
-    </dl>
-  </section>;
+  return <div className="member-account-layout">
+    <section className="card member-profile" aria-labelledby="member-profile-heading">
+      <h2 className="app-section-title" id="member-profile-heading"><UserRound size={20} aria-hidden="true" />ข้อมูลติดต่อของฉัน</h2>
+      <dl>
+        <div className="member-email-status"><dt>อีเมล</dt><dd><span className="member-email-address">{member.email}</span>
+          <span className={member.emailVerified ? "status-pill active" : "status-pill pending"}>{member.emailVerified ? "ยืนยันแล้ว" : "ยังไม่ได้ยืนยัน"}</span>
+          {emailEnabled && !member.emailVerified && <a href="/verify-email">ขออีเมลยืนยัน</a>}</dd></div>
+        <div><dt>เบอร์โทร</dt><dd>{member.phone}</dd></div>
+      </dl>
+    </section>
+    <section className="card member-shop-contact" aria-labelledby="member-contact-heading">
+      <h2 className="app-section-title" id="member-contact-heading"><Store size={20} aria-hidden="true" />ติดต่อร้าน</h2>
+      <p className="shop-contact">{contact || "ติดต่อพนักงานที่ร้าน Rabbit Wash"}</p>
+    </section>
+  </div>;
 }
 
 function MembershipCard({ member }: { member: Member }) {
@@ -129,13 +137,15 @@ function MemberRewards({ member }: { member: Member }) {
       <p><strong>{number.format(member.points)}</strong> แต้ม</p>
       {rewards && rewards.length > 1 && <small>ทุกรางวัลใช้แต้มจากยอดเดียวกัน</small>}
     </section>
-    {failed ? <div className="card">
-      <p className="notice error" role="alert">โหลดรางวัลไม่สำเร็จ</p>
-      <button type="button" className="button secondary" onClick={() => { setFailed(false); setAttempt((value) => value + 1); }}>ลองอีกครั้ง</button>
-    </div> : !rewards ? <p role="status">กำลังโหลดรางวัล…</p> : rewards.length > 0 ? <div className="reward-grid">
-      {rewards.map((reward) => <RewardCard key={reward.id} member={member} reward={reward} />)}
-    </div> : <p className="card">ตอนนี้ยังไม่มีรางวัลให้แลก</p>}
-    <details className="card disclosure app-disclosure">
+    <div className="member-reward-catalog">
+      {failed ? <div className="card">
+        <p className="notice error" role="alert">โหลดรางวัลไม่สำเร็จ</p>
+        <button type="button" className="button secondary" onClick={() => { setFailed(false); setAttempt((value) => value + 1); }}>ลองอีกครั้ง</button>
+      </div> : !rewards ? <p className="card" role="status">กำลังโหลดรางวัล…</p> : rewards.length > 0 ? <div className="reward-grid">
+        {rewards.map((reward) => <RewardCard key={reward.id} member={member} reward={reward} />)}
+      </div> : <p className="card">ตอนนี้ยังไม่มีรางวัลให้แลก</p>}
+    </div>
+    <details className="card disclosure app-disclosure member-reward-rules">
       <summary><CircleHelp size={19} aria-hidden="true" />กติกาการสะสมและแลกแต้ม<ChevronDown size={17} aria-hidden="true" /></summary>
       <p>ซักหรืออบที่ชำระเงินได้ครั้งละ 1 แต้ม บริการฟรีจากรางวัลไม่ได้แต้มเพิ่ม แต้มไม่มีวันหมดอายุและโอนให้บัญชีอื่นไม่ได้</p>
     </details>
@@ -176,7 +186,7 @@ function RewardCard({ member, reward }: { member: Member; reward: Reward }) {
   </section>;
 }
 
-function MemberHistory() {
+function MemberHistory({ compact = false }: { compact?: boolean }) {
   const [page, setPage] = useState<Page>();
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);
@@ -198,8 +208,14 @@ function MemberHistory() {
     } catch (reason) { loadError(reason, () => setError(true)); }
     finally { setPending(false); }
   }
-  return <section id="member-history" className="card" aria-busy={pending}>
-    <h2 className="app-section-title"><Clock3 size={20} aria-hidden="true" />ประวัติการใช้บริการและแต้ม</h2>
+  const items = compact ? page?.items.slice(0, 3) : page?.items;
+
+  return <section id="member-history" className={`card member-ledger${compact ? " member-ledger-preview" : ""}`}
+    aria-labelledby={compact ? "member-ledger-title" : "member-page-title"} aria-busy={pending}>
+    {compact && <div className="member-ledger-heading">
+      <h2 className="app-section-title" id="member-ledger-title"><Clock3 size={20} aria-hidden="true" />รายการแต้มล่าสุด</h2>
+      <a href="/member/history" aria-label="ดูประวัติแต้มทั้งหมด">ดูทั้งหมด<ArrowRight size={16} aria-hidden="true" /></a>
+    </div>}
     {error && <p className="notice error" role="alert">โหลดประวัติแต้มไม่สำเร็จ กรุณาลองอีกครั้ง</p>}
     {!page && (error
       ? <button type="button" className="button secondary" onClick={() => { setError(false); setAttempt((value) => value + 1); }}>ลองอีกครั้ง</button>
@@ -208,13 +224,17 @@ function MemberHistory() {
       <span className="app-icon"><Clock3 size={23} aria-hidden="true" /></span><strong>ยังไม่มีรายการแต้ม</strong>
       <p>เมื่อใช้บริการที่ร้าน ประวัติรับและใช้แต้มจะแสดงที่นี่</p>
     </div>}
-    {!!page?.items.length && <ul className="account-list point-history">{page.items.map((entry) => <li key={entry.id}>
-      <span className="app-icon history-icon">{entry.kind === "earn" ? <Plus size={18} aria-hidden="true" /> : entry.kind === "redeem" ? <Gift size={18} aria-hidden="true" /> : <Clock3 size={18} aria-hidden="true" />}</span>
-      <div className="grow"><strong>{labels[entry.kind]}{entry.rewardName ? " · " + entry.rewardName : entry.service ? " · " + (entry.service === "wash" ? "ซัก" : "อบ") : ""}</strong>
-        <small>{date.format(new Date(entry.createdAt))} · ยอดหลังรายการ {entry.balanceAfter.toLocaleString("th-TH")} แต้ม</small></div>
-      <strong className={entry.delta > 0 ? "delta positive" : "delta"}>{entry.delta > 0 ? "+" : ""}{number.format(entry.delta)} แต้ม</strong>
-    </li>)}</ul>}
-    {page?.nextCursor && <button type="button" className="button secondary" disabled={pending}
+    {!!items?.length && <>
+      {!compact && <div className="member-ledger-columns" aria-hidden="true"><span>รายการ</span><span>วันและเวลา</span><span>ยอดหลังรายการ</span><span>แต้ม</span></div>}
+      <ul className="point-history member-ledger-list">{items.map((entry) => <li className="member-ledger-entry" key={entry.id}>
+        <span className="app-icon history-icon">{entry.kind === "earn" ? <Plus size={18} aria-hidden="true" /> : entry.kind === "redeem" ? <Gift size={18} aria-hidden="true" /> : <Clock3 size={18} aria-hidden="true" />}</span>
+        <strong className="member-ledger-label">{labels[entry.kind]}{entry.rewardName ? " · " + entry.rewardName : entry.service ? " · " + (entry.service === "wash" ? "ซัก" : "อบ") : ""}</strong>
+        <time dateTime={entry.createdAt}>{date.format(new Date(entry.createdAt))}</time>
+        {!compact && <span className="member-ledger-balance"><span className="member-ledger-balance-label">ยอดหลังรายการ </span>{number.format(entry.balanceAfter)} แต้ม</span>}
+        <strong className={entry.delta > 0 ? "delta positive" : "delta"}>{entry.delta > 0 ? "+" : ""}{number.format(entry.delta)} แต้ม</strong>
+      </li>)}</ul>
+    </>}
+    {!compact && page?.nextCursor && <button type="button" className="button secondary member-ledger-more" disabled={pending}
       onClick={() => { if (page.nextCursor) void more(page.nextCursor); }}>{pending ? "กำลังโหลด…" : "แสดงประวัติเพิ่มเติม"}</button>}
   </section>;
 }
@@ -248,7 +268,6 @@ export function PasswordChange({ shop = false }: { shop?: boolean }) {
     } finally { setPending(false); }
   }
   return <section className="card">
-    <h2>เปลี่ยนรหัสผ่าน</h2>
     <p className="mb-4 text-sm text-muted">หลังบันทึก ระบบจะให้ออกจากระบบทุกอุปกรณ์</p>
     {error && <p className="notice error" role="alert">{error}</p>}
     <form onSubmit={change} aria-busy={pending}><fieldset disabled={pending}>

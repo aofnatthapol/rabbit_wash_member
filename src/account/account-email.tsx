@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Phone } from "lucide-react";
 import { accountEmailRequestSchema, emailVerificationSchema, passwordResetSchema } from "../../shared/account";
 import { ApiError, json, request } from "../api";
 
@@ -24,7 +25,7 @@ export function ShopContact({ id }: { id?: string }) {
     return () => controller.abort();
   }, []);
   return <aside id={id} tabIndex={id ? -1 : undefined} aria-label="ช่องทางติดต่อร้าน" className="contact-card">
-    <span className="contact-icon" aria-hidden="true">?</span>
+    <span className="contact-icon"><Phone size={16} aria-hidden="true" /></span>
     <div className="min-w-0">
       <strong>ติดต่อร้าน Rabbit Wash</strong>
       <div className="shop-contact">{contact || "ติดต่อพนักงานที่หน้าร้าน Rabbit Wash"}</div>
@@ -74,7 +75,10 @@ export function AccountEmailForm({ purpose, token }: { purpose: "verify" | "rese
   }
 
   return <main className="auth-layout">
-    <div className="brand-panel"><img src="/rabbit-wash.png" width="1280" height="1280" alt="Rabbit Wash" /></div>
+    <div className="brand-panel"><div className="auth-brand">
+      <img src="/rabbit-wash.png" width="1280" height="1280" alt="" />
+      <strong>Rabbit Wash Member</strong>
+    </div></div>
     <section className="form-panel" aria-labelledby="account-email-heading">
       <h1 id="account-email-heading">{title}</h1>
       {done && <p className="notice success" role="status">{!completing

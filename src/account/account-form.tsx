@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Eye, EyeOff, Phone } from "lucide-react";
 import { z } from "zod";
 import { loginSchema, registrationSchema, type AccountRole } from "../../shared/account";
 import { ShopContact, useAccountEmailStatus } from "./account-email";
@@ -25,6 +26,7 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
   const [issues, setIssues] = useState<Partial<Record<Field, string[]>>>({});
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const query = new URLSearchParams(location.search);
   const justRegistered = !signup && query.get("registered") === "1";
   const signInRequired = !signup && query.get("signin") === "required";
@@ -89,8 +91,11 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
   return (
     <main className="auth-layout account-layout">
       <div className="brand-panel">
-        <img src="/rabbit-wash.png" width="1280" height="1280" alt="Rabbit Wash" />
-        <a className="contact-jump" href="#shop-contact">ติดต่อร้าน</a>
+        <div className="auth-brand">
+          <img src="/rabbit-wash.png" width="1280" height="1280" alt="" />
+          <strong>Rabbit Wash Member</strong>
+        </div>
+        <a className="contact-jump" href="#shop-contact"><Phone size={16} aria-hidden="true" />ติดต่อร้าน</a>
       </div>
       <section className="form-panel" aria-labelledby="account-heading">
         <div className="auth-heading">
@@ -115,17 +120,24 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
                     <label htmlFor={field.id}>{field.label}</label>
                     {mode === "customer" && field.id === "password" && <a className="text-sm" href="/forgot-password">ลืมรหัสผ่าน?</a>}
                   </div>
-                  <input
-                    id={field.id}
-                    name={field.id}
-                    type={field.type}
-                    autoComplete={signup && field.type === "password" ? "new-password" : field.autoComplete}
-                    autoCapitalize="none"
-                    maxLength={field.type === "password" ? 128 : field.id === "email" ? 254 : 30}
-                    required
-                    aria-invalid={!!error}
-                    aria-describedby={error || hint ? field.id + "-help" : undefined}
-                  />
+                  <div className={field.id === "password" ? "password-field" : undefined}>
+                    <input
+                      id={field.id}
+                      name={field.id}
+                      type={field.id === "password" && showPassword ? "text" : field.type}
+                      autoComplete={signup && field.type === "password" ? "new-password" : field.autoComplete}
+                      autoCapitalize="none"
+                      maxLength={field.type === "password" ? 128 : field.id === "email" ? 254 : 30}
+                      required
+                      aria-invalid={!!error}
+                      aria-describedby={error || hint ? field.id + "-help" : undefined}
+                    />
+                    {field.id === "password" && <button type="button" className="password-visibility"
+                      aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"} aria-controls={field.id}
+                      onClick={() => setShowPassword((visible) => !visible)}>
+                      {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                    </button>}
+                  </div>
                   {(error || hint) && <small id={field.id + "-help"} className={error ? "field-error" : ""} role={error ? "alert" : undefined}>{error || hint}</small>}
                 </div>
               );
@@ -154,7 +166,7 @@ function SignupTerms({ error }: { error?: string }) {
       <details>
         <summary>เงื่อนไขการใช้บริการ</summary>
         <p>ใช้ข้อมูลติดต่อของคุณสำหรับบัญชี และเก็บรหัสผ่านไว้เป็นความลับ แจ้งรหัสสมาชิกกับพนักงานเมื่อสะสมหรือใช้แต้ม พนักงานเป็นผู้ยืนยันรายการที่ร้าน</p>
-        <p>ซักหรืออบแบบชำระเงินได้ครั้งละ 1 แต้ม ใช้ 10 แต้มแลกซักฟรีเครื่อง 13 KG ได้ที่ร้าน การซักฟรีจากรางวัลไม่ได้แต้มเพิ่ม</p>
+        <p>ซักหรืออบแบบชำระเงินได้ครั้งละ 1 แต้ม ดูรายการรางวัลที่เปิดให้แลกและแต้มที่ใช้ได้ในหน้ารางวัล บริการฟรีจากรางวัลไม่ได้แต้มเพิ่ม</p>
       </details>
       <details>
         <summary>ประกาศความเป็นส่วนตัว</summary>

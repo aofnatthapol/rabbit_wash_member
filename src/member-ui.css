@@ -1,0 +1,208 @@
+@layer components {
+  .member-home,
+  .member-account-layout {
+    display: grid;
+    align-items: start;
+    gap: clamp(.85rem, 2vw, 1.4rem);
+  }
+
+  .member-home .membership-card {
+    background: linear-gradient(125deg, var(--color-paper), var(--color-cream) 52%, var(--color-mint));
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--color-forest-dark) 8%, transparent),
+      0 16px 36px color-mix(in srgb, var(--color-forest-dark) 12%, transparent);
+  }
+
+  .member-home .membership-card::after {
+    mask-image: linear-gradient(to right, transparent 4%, black 60%);
+  }
+
+  .member-home .membership-qr {
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--color-ink) 8%, transparent);
+  }
+
+  .member-home .membership-qr:hover {
+    box-shadow: 0 0 0 2px var(--color-mint);
+  }
+
+  .member-home .membership-instructions {
+    margin-block-start: .8rem;
+    text-wrap: balance;
+  }
+
+  .member-ledger-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem .8rem;
+    min-block-size: 2rem;
+  }
+
+  .member-ledger-heading h2 {
+    margin: 0;
+  }
+
+  .member-ledger-heading a {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-block-size: 2.75rem;
+    font-size: .875rem;
+    text-decoration-line: none;
+  }
+
+  .member-ledger-heading a:hover {
+    text-decoration-line: underline;
+  }
+
+  .member-ledger > [role="status"],
+  .member-ledger-more {
+    margin-block-start: .8rem;
+  }
+
+  .member-ledger .app-empty {
+    border-style: solid;
+    border-color: var(--color-line);
+    background: color-mix(in srgb, var(--color-canvas) 64%, var(--color-paper));
+  }
+
+  .member-ledger-preview .app-empty {
+    padding-block: 1.35rem;
+  }
+
+  .member-ledger-columns {
+    display: none;
+  }
+
+  .member-ledger-list {
+    margin-block-start: .65rem;
+  }
+
+  .member-ledger-entry {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "icon title delta" "icon date delta" ". balance balance";
+    align-items: start;
+    column-gap: .65rem;
+    padding-block: .8rem;
+    border-block-end: 1px solid var(--color-line);
+  }
+
+  .member-ledger-entry:last-child {
+    border-block-end: 0;
+  }
+
+  .member-ledger-entry > .history-icon { grid-area: icon; }
+  .member-ledger-entry > .delta { grid-area: delta; align-self: center; }
+  .member-ledger-entry > .member-ledger-label {
+    grid-area: title;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .member-ledger-entry > time,
+  .member-ledger-balance {
+    color: var(--color-muted);
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .member-ledger-entry > time { grid-area: date; }
+  .member-ledger-balance { grid-area: balance; }
+  .member-ledger-preview .member-ledger-entry {
+    grid-template-areas: "icon title delta" "icon date delta";
+  }
+
+  .member-account-layout .member-profile dl {
+    margin: .85rem 0 0;
+    gap: .8rem;
+  }
+
+  .member-account-layout .member-profile dl > div + div {
+    border-block-start: 1px solid var(--color-line);
+    padding-block-start: .8rem;
+  }
+
+  .member-email-address {
+    flex-basis: 100%;
+    min-inline-size: 0;
+  }
+
+  .member-account-layout .member-shop-contact {
+    background: color-mix(in srgb, var(--color-mint) 38%, var(--color-paper));
+  }
+
+  .member-rewards {
+    max-inline-size: none;
+    grid-template-areas: "balance" "catalog" "rules";
+  }
+
+  .member-rewards .reward-balance { grid-area: balance; }
+  .member-reward-catalog { grid-area: catalog; min-inline-size: 0; }
+  .member-reward-rules { grid-area: rules; }
+
+  .member-rewards .reward-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr));
+  }
+
+  .member-rewards .reward-card {
+    position: relative;
+    border-block-start-color: var(--color-wanderlust-green);
+  }
+
+  .member-rewards .reward-heading p:empty { display: none; }
+  .member-rewards .reward-price { font-variant-numeric: tabular-nums; }
+  .member-rewards .reward-heading h2 { font-size: clamp(1rem, 3.7vw, 1.2rem); }
+
+  @media (min-width: 45rem) {
+    .member-account-layout {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    }
+
+    .member-ledger:not(.member-ledger-preview) .member-ledger-columns,
+    .member-ledger:not(.member-ledger-preview) .member-ledger-entry {
+      grid-template-columns: 2.25rem minmax(0, 1.35fr) minmax(7.5rem, 1fr) minmax(5.5rem, .7fr) minmax(4.75rem, auto);
+      column-gap: .9rem;
+      align-items: center;
+    }
+
+    .member-ledger-columns {
+      display: grid;
+      padding: .6rem .7rem;
+      border-radius: .65rem;
+      color: var(--color-muted);
+      background: var(--color-canvas);
+      font-size: .86rem;
+      font-weight: 600;
+    }
+
+    .member-ledger-columns > :first-child { grid-column: span 2; }
+    .member-ledger-columns > :last-child { text-align: end; }
+    .member-ledger:not(.member-ledger-preview) .member-ledger-list { margin-block-start: 0; }
+    .member-ledger:not(.member-ledger-preview) .member-ledger-entry {
+      grid-template-areas: "icon title date balance delta";
+      padding-inline: .7rem;
+    }
+    .member-ledger:not(.member-ledger-preview) .member-ledger-entry > .delta { justify-self: end; }
+    .member-ledger-balance-label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (min-width: 53rem) {
+    .member-home {
+      grid-template-columns: minmax(0, 1.46fr) minmax(0, 1fr);
+    }
+    .member-home .membership-card-wrap { max-inline-size: 44rem; margin-inline: 0; }
+
+    .member-rewards {
+      grid-template-columns: minmax(14rem, .84fr) minmax(0, 1.7fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas: "balance catalog" "rules catalog";
+      align-items: start;
+    }
+  }
+}

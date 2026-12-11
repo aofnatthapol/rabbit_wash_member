@@ -8,6 +8,8 @@ import { AccountEmailForm } from "./account/account-email";
 import { Portal } from "./portal";
 import { findPortalRoute } from "./portal-routes";
 import "./style.css";
+import "./member-ui.css";
+import "./staff-ui.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");

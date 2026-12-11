@@ -2,7 +2,7 @@ import { Clock3, Gift, IdCard, LayoutGrid, LockKeyhole, Settings2, Store, UserRo
 
 export const memberPages = [
   { page: "card", path: "/member", label: "บัตรสมาชิก", title: "บัตรสมาชิก", icon: IdCard },
-  { page: "history", path: "/member/history", label: "ประวัติ", title: "ประวัติการใช้บริการ", icon: Clock3 },
+  { page: "history", path: "/member/history", label: "ประวัติ", title: "ประวัติการใช้บริการและแต้ม", icon: Clock3 },
   { page: "rewards", path: "/member/rewards", label: "รางวัล", title: "รางวัลของฉัน", icon: Gift },
   { page: "account", path: "/member/account", label: "บัญชี", title: "ข้อมูลบัญชี", icon: UserRound },
   { page: "settings", path: "/member/settings", label: "ตั้งค่า", title: "ตั้งค่า", icon: Settings2 },
