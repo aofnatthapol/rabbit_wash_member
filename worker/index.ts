@@ -21,8 +21,9 @@ class ApiRuntime extends DurableObject<Env> {
 export { ApiRuntime as PasswordHasher };
 
 const shopShell = new HTMLRewriter()
-  .on('link[rel="manifest"]', { element: (link) => { link.setAttribute("href", "/shop.webmanifest"); } })
-  .on('link[rel="apple-touch-icon"]', { element: (link) => { link.setAttribute("href", "/icons/rabbit-shop-180.png"); } })
+  .on("head", { element: (head) => {
+    head.append('<link rel="manifest" href="/shop.webmanifest"><link rel="apple-touch-icon" href="/icons/rabbit-wash-180.png">', { html: true });
+  } })
   .on('meta[name="theme-color"]', { element: (meta) => { meta.setAttribute("content", "#939C80"); } })
   .on("title", { element: (title) => { title.setInnerContent("Rabbit Wash Shop"); } });
 

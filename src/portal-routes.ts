@@ -2,10 +2,13 @@ import { Bell, Clock3, Gift, IdCard, LayoutGrid, LockKeyhole, Settings2, Store, 
 
 export const shopAppLogin = "/dashboard/login";
 
-export function shopLoginPath() {
-  const standalone = window.matchMedia("(display-mode: standalone)").matches ||
+export function isStandalone() {
+  return window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return standalone ? shopAppLogin : "/login";
+}
+
+export function shopLoginPath() {
+  return isStandalone() ? shopAppLogin : "/login";
 }
 
 export const memberPages = [

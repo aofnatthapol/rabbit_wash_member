@@ -184,7 +184,7 @@ function CustomerLink() {
     </div>
     <div className="share-footer">
       <a href={url}>เปิดหน้าลูกค้า <ArrowUpRight size={15} aria-hidden="true" /></a>
-      {local && <span>URL สำหรับทดสอบในเครื่อง</span>}
+      <span>{local ? "URL สำหรับทดสอบในเครื่อง" : "ใช้เป็นลิงก์ปุ่มสมาชิกในริชเมนู LINE"}</span>
       <span role="status">{copyStatus}</span>
     </div>
     <dialog ref={dialog} className="card reward-dialog" aria-labelledby="customer-qr-heading">

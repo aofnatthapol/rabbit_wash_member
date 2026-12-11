@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Bell, Gift } from "lucide-react";
 import type { MemberNotifications, PointNotification } from "../../shared/points";
 import { ApiError, request } from "../api";
+import { isStandalone } from "../portal-routes";
 
 const date = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
 const number = new Intl.NumberFormat("th-TH");
@@ -66,6 +67,6 @@ export function Notifications() {
       </li>)}</ul>
       <a className="member-notification-history" href="/member/history">ดูประวัติทั้งหมด <ArrowRight size={16} aria-hidden="true" /></a>
     </>}
-    <a className="member-notification-history" href="/member/settings#push-settings">ตั้งค่าการแจ้งเตือน <ArrowRight size={16} aria-hidden="true" /></a>
+    {isStandalone() && <a className="member-notification-history" href="/member/settings#push-settings">ตั้งค่าการแจ้งเตือน <ArrowRight size={16} aria-hidden="true" /></a>}
   </section>;
 }

@@ -1,21 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { ApiError, json, request } from "../api";
+import { isStandalone } from "../portal-routes";
 
 type Device = { registration: ServiceWorkerRegistration; publicKey: string; subscription: PushSubscription | null; subscribed: boolean };
 type Status = "loading" | "unsupported" | "unavailable" | "failed" | Device;
 
 function nativeKey(key: string) {
   return Uint8Array.from(atob(key.replaceAll("-", "+").replaceAll("_", "/") + "="), char => char.charCodeAt(0));
-}
-
-function installedApp() {
-  return window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-}
-
-function isIOS() {
-  return /iPhone|iPad|iPod/i.test(navigator.userAgent) || /Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1;
 }
 
 async function subscribeDevice(device: Device) {
@@ -33,43 +25,20 @@ async function subscribeDevice(device: Device) {
   }
 }
 
-export function FirstLaunchPush({ userId }: { userId: string }) {
-  if (!installedApp() || !("Notification" in window) || Notification.permission === "denied") return null;
-  // iOS requires a direct interaction for a new Web Push permission request.
-  if (isIOS() && Notification.permission === "default") return null;
-  const key = "rabbit-wash-push-first-launch:" + userId;
-  try { if (localStorage.getItem(key) === "attempted") return null; } catch { /* Storage may be disabled. */ }
-  return <PushSettings autoKey={key} />;
+export function LegacyPushSettings() {
+  return isStandalone() ? <PushSettings /> : null;
 }
 
-export function PushSettings({ autoKey }: { autoKey?: string } = {}) {
+function PushSettings() {
   const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-  const needsHomeScreen = isIOS() && !installedApp();
-  const autoAttempted = useRef(false);
-
-  useEffect(() => {
-    if (!autoKey || typeof status === "string" || status.subscribed || autoAttempted.current) return;
-    autoAttempted.current = true;
-    try { localStorage.setItem(autoKey, "attempted"); } catch { /* Attempt at most once in this view. */ }
-    async function enable(device: Device) {
-      const permission = Notification.permission === "default"
-        ? await Notification.requestPermission() : Notification.permission;
-      if (permission === "granted") await subscribeDevice(device);
-    }
-    void enable(status).catch(() => {
-      // The browser can require interaction even in an installed app.
-      // Members can still opt in from Settings.
-    });
-  }, [autoKey, status]);
-
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     async function initialize() {
-      if (needsHomeScreen || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
         setStatus("unsupported");
         return;
       }
@@ -93,7 +62,7 @@ export function PushSettings({ autoKey }: { autoKey?: string } = {}) {
     }
     void initialize();
     return () => controller.abort();
-  }, [attempt, needsHomeScreen]);
+  }, [attempt]);
 
   async function toggle() {
     if (typeof status === "string" || pending) return;
@@ -118,14 +87,10 @@ export function PushSettings({ autoKey }: { autoKey?: string } = {}) {
     } finally { setPending(false); }
   }
 
-  if (autoKey) return null;
-
   return <section className="card portal-form-page push-settings" id="push-settings" aria-labelledby="push-settings-heading">
     <h2 className="app-section-title" id="push-settings-heading"><Bell size={19} aria-hidden="true" />แจ้งเตือนแต้มบนอุปกรณ์นี้</h2>
     {status === "loading" && <p role="status">กำลังตรวจการแจ้งเตือน…</p>}
-    {status === "unsupported" && <p>{needsHomeScreen
-      ? "บน iPhone หรือ iPad ให้เพิ่มแอปไปที่หน้าจอโฮม แล้วเปิดจากไอคอนเพื่อเปิดการแจ้งเตือน"
-      : "อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนขณะปิดแอป"}</p>}
+    {status === "unsupported" && <p>อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนขณะปิดแอป</p>}
     {status === "unavailable" && <p>ยังไม่เปิดบริการแจ้งเตือนบนอุปกรณ์</p>}
     {status === "failed" && <>
       <p role="alert">โหลดการตั้งค่าการแจ้งเตือนไม่สำเร็จ</p>

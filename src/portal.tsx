@@ -6,7 +6,7 @@ import { InstallApp } from "./account/install-app";
 import { ApiError, json, request } from "./api";
 import { BackOffice } from "./loyalty/back-office";
 import { MemberArea, useMember } from "./loyalty/member";
-import { FirstLaunchPush, PushSettings } from "./loyalty/push-settings";
+import { LegacyPushSettings } from "./loyalty/push-settings";
 import { dashboardPages, dashboardSettings, memberPages, memberSettings, notificationsRoute, shopLoginPath, type PortalRoute } from "./portal-routes";
 
 export function Portal({ route }: { route: PortalRoute }) {
@@ -54,7 +54,7 @@ export function Portal({ route }: { route: PortalRoute }) {
   }
 
   const brand = <a className="app-brand" href={accountPath(session.user.role)}>
-    <span className="app-brand-mark"><img src={memberArea ? "/rabbit-wash.png" : "/icons/rabbit-shop-192.png"} alt="" width="48" height="48" /></span>
+    <span className="app-brand-mark"><img src="/rabbit-wash.png" alt="" width="48" height="48" /></span>
     <span><strong>{memberArea ? "Rabbit Wash Member" : "Rabbit Wash Shop"}</strong><small>{memberArea ? "สมาชิก" : "ระบบจัดการร้าน"}</small></span>
   </a>;
   const signOut = <button type="button" className="settings-option settings-signout" onClick={() => void logout()} disabled={signingOut}>
@@ -95,8 +95,7 @@ export function Portal({ route }: { route: PortalRoute }) {
         <h1 id="member-page-title">{route.title}</h1>
       </div>
       {settingsBack}
-      {route.page !== "settings" && <FirstLaunchPush key={session.user.id} userId={session.user.id} />}
-      {route.page === "settings" ? <><SettingsMenu signOut={signOut} /><InstallApp /><PushSettings /></> :
+      {route.page === "settings" ? <><SettingsMenu signOut={signOut} /><LegacyPushSettings /></> :
         <MemberArea page={route.page} member={member} failed={memberFailed} />}
     </main>
   </div>;

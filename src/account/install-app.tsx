@@ -1,13 +1,14 @@
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Download, X } from "lucide-react";
+import { isStandalone } from "../portal-routes";
 
 type InstallPrompt = Event & { prompt(): Promise<unknown>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 const change = "rabbit-wash-install-change";
 let promptEvent: InstallPrompt | null = null;
-let installed = window.matchMedia("(display-mode: standalone)").matches ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+let installed = isStandalone();
 
 window.addEventListener("beforeinstallprompt", (event) => {
+  if (document.querySelector('link[rel="manifest"]')?.getAttribute("href") !== "/shop.webmanifest") return;
   event.preventDefault();
   promptEvent = event as InstallPrompt;
   window.dispatchEvent(new Event(change));
