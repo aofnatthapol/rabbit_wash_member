@@ -93,8 +93,9 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
     <main className="auth-layout account-layout">
       <div className="brand-panel">
         <div className="auth-brand">
-          <img src="/rabbit-wash.png" width="1280" height="1280" alt="" />
-          <strong>Rabbit Wash Member</strong>
+          <img src={shop ? "/icons/rabbit-shop-192.png" : "/rabbit-wash.png"} width="64" height="64" alt=""
+            className={shop ? "shop-brand-icon" : undefined} />
+          <strong>{shop ? "Rabbit Wash Shop" : "Rabbit Wash Member"}</strong>
         </div>
         <a className="contact-jump" href="#shop-contact"><Phone size={16} aria-hidden="true" />ติดต่อร้าน</a>
       </div>
@@ -155,7 +156,7 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
           </p>
           {!signup && emailEnabled && <p className="account-link text-sm"><a href="/verify-email">ขออีเมลยืนยันอีกครั้ง</a></p>}
         </>}
-        {mode === "customer" && <InstallApp />}
+        {!signup && <InstallApp />}
       </section>
       <ShopContact id="shop-contact" />
     </main>

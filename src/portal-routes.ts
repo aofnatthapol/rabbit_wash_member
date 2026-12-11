@@ -1,5 +1,13 @@
 import { Bell, Clock3, Gift, IdCard, LayoutGrid, LockKeyhole, Settings2, Store, UserRound, UsersRound } from "lucide-react";
 
+export const shopAppLogin = "/dashboard/login";
+
+export function shopLoginPath() {
+  const standalone = window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return standalone ? shopAppLogin : "/login";
+}
+
 export const memberPages = [
   { page: "card", path: "/member", label: "บัตรสมาชิก", title: "บัตรสมาชิก", icon: IdCard },
   { page: "history", path: "/member/history", label: "ประวัติ", title: "ประวัติการใช้บริการและแต้ม", icon: Clock3 },

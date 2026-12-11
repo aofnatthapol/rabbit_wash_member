@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefOb
 import { ArrowDownUp, ArrowLeft, ArrowRight, ArrowUpRight, ClipboardList, Clock3, Copy, Gift, Link2, PackagePlus, QrCode, Search, UserRoundCheck, UserRoundSearch, UsersRound, WashingMachine, Wind } from "lucide-react";
 import { memberCodeSchema, pointKinds, pointRequest, type PointEntry, type PointRequest, type Reward } from "../../shared/points";
 import { ApiError, json, request, requestWithStatus } from "../api";
-import type { DashboardPage } from "../portal-routes";
+import { shopLoginPath, type DashboardPage } from "../portal-routes";
 import { PasswordChange } from "./member";
 import { RewardManagement } from "./reward-management";
 
@@ -20,7 +20,7 @@ const timestamp = new Intl.DateTimeFormat("th-TH", {
 
 function errorMessage(error: unknown) {
   if (error instanceof ApiError) {
-    if (error.status === 401) location.replace("/login");
+    if (error.status === 401) location.replace(shopLoginPath());
     if (error.code === "duplicate_service") return "เลขอ้างอิงนี้ถูกบันทึกสำหรับบริการเดียวกันแล้ว กรุณาตรวจประวัติก่อนทำรายการอีกครั้ง";
     if (error.code === "idempotency_conflict") return "คำขอนี้ใช้รหัสเดียวกับรายการที่มีข้อมูลต่างกัน กรุณาตรวจประวัติก่อนทำรายการอีกครั้ง";
     if (error.code === "already_reversed") return "รายการนี้ถูกกลับไปแล้ว";

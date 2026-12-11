@@ -7,12 +7,12 @@ import { ApiError, json, request } from "./api";
 import { BackOffice } from "./loyalty/back-office";
 import { MemberArea, useMember } from "./loyalty/member";
 import { FirstLaunchPush, PushSettings } from "./loyalty/push-settings";
-import { dashboardPages, dashboardSettings, memberPages, memberSettings, notificationsRoute, type PortalRoute } from "./portal-routes";
+import { dashboardPages, dashboardSettings, memberPages, memberSettings, notificationsRoute, shopLoginPath, type PortalRoute } from "./portal-routes";
 
 export function Portal({ route }: { route: PortalRoute }) {
   const memberArea = route.area === "member";
   const area: AuthArea = memberArea ? "customer" : "shop";
-  const loginPath = memberArea ? "/customer" : "/login";
+  const loginPath = memberArea ? "/customer" : shopLoginPath();
   const [session, setSession] = useState<Session>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -54,8 +54,8 @@ export function Portal({ route }: { route: PortalRoute }) {
   }
 
   const brand = <a className="app-brand" href={accountPath(session.user.role)}>
-    <span className="app-brand-mark"><img src="/rabbit-wash.png" alt="" width="48" height="48" /></span>
-    <span><strong>Rabbit Wash Member</strong><small>{memberArea ? "สมาชิก" : "ระบบจัดการร้าน"}</small></span>
+    <span className="app-brand-mark"><img src={memberArea ? "/rabbit-wash.png" : "/icons/rabbit-shop-192.png"} alt="" width="48" height="48" /></span>
+    <span><strong>{memberArea ? "Rabbit Wash Member" : "Rabbit Wash Shop"}</strong><small>{memberArea ? "สมาชิก" : "ระบบจัดการร้าน"}</small></span>
   </a>;
   const signOut = <button type="button" className="settings-option settings-signout" onClick={() => void logout()} disabled={signingOut}>
     <LogOut size={19} aria-hidden="true" /><span>{signingOut ? "กำลังออกจากระบบ…" : "ออกจากระบบ"}</span>
@@ -115,7 +115,7 @@ export function Portal({ route }: { route: PortalRoute }) {
       </header>
       {logoutNotice}
       {settingsBack}
-      {route.page === "settings" ? <SettingsMenu shop signOut={signOut} /> :
+      {route.page === "settings" ? <><SettingsMenu shop signOut={signOut} /><InstallApp /></> :
         <BackOffice admin={admin} area={route.page} accounts={<AdminAccounts />} />}
     </main>
   </div>;
@@ -145,7 +145,7 @@ function LoadError() {
 }
 
 function handleReadError(error: unknown, onError: () => void) {
-  if (error instanceof ApiError && error.status === 401) location.replace("/login");
+  if (error instanceof ApiError && error.status === 401) location.replace(shopLoginPath());
   else onError();
 }
 

@@ -6,7 +6,7 @@ import "@fontsource/ibm-plex-sans-thai/700.css";
 import { AccountForm } from "./account/account-form";
 import { AccountEmailForm } from "./account/account-email";
 import { Portal } from "./portal";
-import { findPortalRoute } from "./portal-routes";
+import { findPortalRoute, shopAppLogin } from "./portal-routes";
 import "./style.css";
 import "./member-ui.css";
 import "./staff-ui.css";
@@ -25,6 +25,7 @@ if (portal) {
     break;
   case "/":
   case "/login":
+  case shopAppLogin:
     if (path === "/login" && new URLSearchParams(location.search).get("registered") === "1") {
       location.replace("/customer?registered=1");
     } else {

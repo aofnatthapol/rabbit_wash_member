@@ -5,7 +5,7 @@ import { passwordChangeSchema } from "../../shared/account";
 import type { PointEntry, Reward } from "../../shared/points";
 import { ApiError, json, request } from "../api";
 import { useAccountEmailStatus } from "../account/account-email";
-import type { MemberPage } from "../portal-routes";
+import { shopLoginPath, type MemberPage } from "../portal-routes";
 import { Notifications } from "./member-notifications";
 
 type Member = { email: string; phone: string; emailVerified: boolean; memberCode: string; points: number };
@@ -242,7 +242,7 @@ function MemberHistory({ compact = false }: { compact?: boolean }) {
 }
 
 export function PasswordChange({ shop = false }: { shop?: boolean }) {
-  const loginPath = shop ? "/login" : "/customer";
+  const loginPath = shop ? shopLoginPath() : "/customer";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   async function change(event: FormEvent<HTMLFormElement>) {

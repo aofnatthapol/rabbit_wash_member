@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Gift, Pencil, Plus } from "lucide-react";
 import { rewardFields, type ManagedReward } from "../../shared/points";
 import { ApiError, json, request } from "../api";
+import { shopLoginPath } from "../portal-routes";
 
 const path = "/api/admin/rewards";
 const number = new Intl.NumberFormat("th-TH");
 
 function rewardError(error: unknown, fallback: string) {
   if (error instanceof ApiError) {
-    if (error.status === 401) location.replace("/login?signin=required");
+    if (error.status === 401) location.replace(shopLoginPath() + "?signin=required");
     if (error.status === 403) return "บัญชีนี้ไม่มีสิทธิ์จัดการรางวัล";
     if (error.status === 409) return "รางวัลนี้เปลี่ยนแปลงแล้ว กรุณาโหลดรายการล่าสุด";
   }
