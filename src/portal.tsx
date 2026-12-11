@@ -2,10 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, LogOut, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { accountArea, type AuthArea } from "../shared/account";
 import { accountPath, type Session } from "./account/account-form";
+import { InstallApp } from "./account/install-app";
 import { ApiError, json, request } from "./api";
 import { BackOffice } from "./loyalty/back-office";
 import { MemberArea, useMember } from "./loyalty/member";
-import { dashboardPages, dashboardSettings, memberPages, memberSettings, type PortalRoute } from "./portal-routes";
+import { FirstLaunchPush, PushSettings } from "./loyalty/push-settings";
+import { dashboardPages, dashboardSettings, memberPages, memberSettings, notificationsRoute, type PortalRoute } from "./portal-routes";
 
 export function Portal({ route }: { route: PortalRoute }) {
   const memberArea = route.area === "member";
@@ -77,6 +79,10 @@ export function Portal({ route }: { route: PortalRoute }) {
     {skipNavigation}
     <header className="member-topbar"><div>{brand}{navigation}
       <div className="member-header-actions">
+        <a className="button secondary account-icon" href={notificationsRoute.path} aria-label={notificationsRoute.title}
+          aria-current={route.page === "notifications" ? "page" : undefined}>
+          <notificationsRoute.icon size={21} aria-hidden="true" />
+        </a>
         <a className="button secondary account-icon" href="/member/account" aria-label="ข้อมูลบัญชี"
           aria-current={route.page === "account" ? "page" : undefined}>
           <UserRound size={21} aria-hidden="true" />
@@ -89,7 +95,8 @@ export function Portal({ route }: { route: PortalRoute }) {
         <h1 id="member-page-title">{route.title}</h1>
       </div>
       {settingsBack}
-      {route.page === "settings" ? <SettingsMenu signOut={signOut} /> :
+      {route.page !== "settings" && <FirstLaunchPush key={session.user.id} userId={session.user.id} />}
+      {route.page === "settings" ? <><SettingsMenu signOut={signOut} /><InstallApp /><PushSettings /></> :
         <MemberArea page={route.page} member={member} failed={memberFailed} />}
     </main>
   </div>;

@@ -47,3 +47,9 @@ export type PointEntry = {
   actor: string;
   createdAt: string;
 };
+
+export type PointNotification = Pick<PointEntry, "id" | "kind" | "delta" | "rewardName" | "createdAt">;
+export type MemberNotifications = {
+  items: PointNotification[];
+  availableReward: Pick<Reward, "name" | "cost"> | null;
+};

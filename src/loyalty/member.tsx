@@ -6,6 +6,7 @@ import type { PointEntry, Reward } from "../../shared/points";
 import { ApiError, json, request } from "../api";
 import { useAccountEmailStatus } from "../account/account-email";
 import type { MemberPage } from "../portal-routes";
+import { Notifications } from "./member-notifications";
 
 type Member = { email: string; phone: string; emailVerified: boolean; memberCode: string; points: number };
 type Entry = Pick<PointEntry, "id" | "kind" | "service" | "rewardName" | "delta" | "balanceAfter" | "createdAt">;
@@ -39,6 +40,7 @@ export function MemberArea({ page, member, failed }: {
   page: Exclude<MemberPage, "settings">; member?: Member; failed: boolean;
 }) {
   if (page === "history") return <MemberHistory />;
+  if (page === "notifications") return <Notifications />;
   if (page === "password") return <div className="portal-form-page"><PasswordChange /></div>;
   if (!member) {
     return failed ? <div>

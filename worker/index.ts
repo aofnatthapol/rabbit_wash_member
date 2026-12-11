@@ -1,7 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 import api from "./api";
+import { pushKeys } from "./push/config";
+import { deliverPointPush } from "./push/delivery";
 
 class ApiRuntime extends DurableObject<Env> {
+  sendPointPush() {
+    return deliverPointPush(this.env);
+  }
+
   fetch(request: Request) {
     return api.fetch(request, this.env, {
       waitUntil: (promise) => this.ctx.waitUntil(promise),
@@ -15,6 +21,10 @@ class ApiRuntime extends DurableObject<Env> {
 export { ApiRuntime as PasswordHasher };
 
 export default {
+  async scheduled(_event, env) {
+    if (pushKeys(env)) await env.API_RUNTIME.getByName("point-push", { locationHint: "apac" }).sendPointPush();
+  },
+
   async fetch(request, env) {
     const ip = request.headers.get("CF-Connecting-IP") ?? "local";
     let bucket = 0;

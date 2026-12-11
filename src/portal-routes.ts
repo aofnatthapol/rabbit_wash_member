@@ -1,4 +1,4 @@
-import { Clock3, Gift, IdCard, LayoutGrid, LockKeyhole, Settings2, Store, UserRound, UsersRound } from "lucide-react";
+import { Bell, Clock3, Gift, IdCard, LayoutGrid, LockKeyhole, Settings2, Store, UserRound, UsersRound } from "lucide-react";
 
 export const memberPages = [
   { page: "card", path: "/member", label: "บัตรสมาชิก", title: "บัตรสมาชิก", icon: IdCard },
@@ -26,7 +26,8 @@ export const dashboardSettings = [
   { page: "shop-contact", path: "/dashboard/settings/shop", title: "ช่องทางติดต่อร้าน", icon: Store },
 ] as const;
 
-type MemberRoute = (typeof memberPages)[number] | (typeof memberSettings)[number];
+export const notificationsRoute = { page: "notifications", path: "/member/notifications", title: "การแจ้งเตือน", icon: Bell } as const;
+type MemberRoute = (typeof memberPages)[number] | (typeof memberSettings)[number] | typeof notificationsRoute;
 const manageRewards = { page: "manage-rewards", path: "/dashboard/rewards/manage", title: "จัดการรางวัล" } as const;
 type DashboardRoute = (typeof dashboardPages)[number] | (typeof dashboardSettings)[number] | typeof manageRewards;
 export type PortalRoute = ({ area: "member" } & MemberRoute) | ({ area: "dashboard" } & DashboardRoute);
@@ -34,7 +35,7 @@ export type DashboardPage = DashboardRoute["page"];
 export type MemberPage = MemberRoute["page"];
 
 export function findPortalRoute(path: string): PortalRoute | undefined {
-  const member = [...memberPages, ...memberSettings].find((route) => route.path === path);
+  const member = [...memberPages, ...memberSettings, notificationsRoute].find((route) => route.path === path);
   if (member) return { area: "member", ...member };
   const dashboard = [...dashboardPages, ...dashboardSettings, manageRewards].find((route) => route.path === path);
   if (dashboard) return { area: "dashboard", ...dashboard };

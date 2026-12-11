@@ -3,6 +3,7 @@ import { Eye, EyeOff, Phone } from "lucide-react";
 import { z } from "zod";
 import { loginSchema, registrationSchema, type AccountRole } from "../../shared/account";
 import { ShopContact, useAccountEmailStatus } from "./account-email";
+import { InstallApp } from "./install-app";
 import { ApiError, json, request } from "../api";
 
 export function accountPath(role: AccountRole) {
@@ -154,6 +155,7 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
           </p>
           {!signup && emailEnabled && <p className="account-link text-sm"><a href="/verify-email">ขออีเมลยืนยันอีกครั้ง</a></p>}
         </>}
+        {mode === "customer" && <InstallApp />}
       </section>
       <ShopContact id="shop-contact" />
     </main>

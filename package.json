@@ -18,6 +18,7 @@
     "admin:bootstrap:remote": "node scripts/bootstrap-admin.ts --remote-config"
   },
   "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0",
     "@fontsource/ibm-plex-sans-thai": "5.3.1",
     "better-auth": "~1.7.30",
     "hono": "^4.0.0",

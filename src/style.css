@@ -159,6 +159,34 @@
   .account-icon[aria-current="page"] { @apply border-wanderlust-green bg-mint; }
   .member-content { max-inline-size: 64rem; padding-block: clamp(1.25rem, 3.5vw, 2.75rem) 3rem; }
   .member-title { @apply mb-4 sm:mb-6; }
+  .install-app { @apply mt-4 max-w-2xl text-sm; }
+  .install-app-row { @apply flex items-center gap-1 rounded-xl border border-line bg-paper px-1; }
+  .install-app-action { @apply flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-left font-semibold text-forest-dark; }
+  .install-app-icon { @apply grid size-7 shrink-0 place-items-center rounded-lg bg-mint text-forest; }
+  .install-app-chevron { @apply ml-auto shrink-0; }
+  .install-app-help { @apply min-h-11 shrink-0 rounded-lg px-2 font-medium text-forest; }
+  :is(.install-app-action, .install-app-help, .install-guide-close) { cursor: pointer; }
+  :is(.install-app-action, .install-app-help, .install-guide-close):hover:not(:disabled) { @apply bg-canvas; }
+  :is(.install-app-action, .install-app-help):disabled { @apply text-muted; cursor: wait; }
+  .install-guide-heading { @apply flex items-center justify-between gap-2; }
+  .install-guide-heading h2 { @apply m-0; }
+  .install-guide-close { @apply grid size-11 shrink-0 place-items-center rounded-xl text-forest; }
+  .install-guide-options { @apply mt-1 divide-y divide-line; }
+  .install-guide-options > div { @apply py-2.5; }
+  .install-guide-options > div:last-child { @apply pb-0; }
+  .install-guide-options dt { @apply mb-0.5 font-semibold text-forest-dark; }
+  .install-guide-options dd { @apply m-0 font-normal text-ink; }
+  .push-settings { @apply mt-4 grid gap-3; }
+  .push-settings .button { @apply w-fit; }
+  .member-notifications { @apply grid max-w-2xl gap-4; }
+  .member-notification-reward { @apply flex items-center gap-3 rounded-xl bg-mint p-3 text-ink no-underline; }
+  .member-notification-reward svg { @apply shrink-0; }
+  .member-notification-reward span { @apply grid flex-1; }
+  .member-notification-list { @apply grid list-none divide-y divide-line p-0; }
+  .member-notification-list li { @apply flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3; }
+  .member-notification-list li div { @apply grid min-w-0; }
+  .member-notification-list :is(time, li span) { @apply text-sm text-muted; }
+  .member-notification-history { @apply inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-forest; }
   .portal-navigation { @apply flex items-stretch gap-0.5; }
   .portal-navigation a { @apply flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-muted no-underline; }
   .portal-navigation a svg { @apply shrink-0; }

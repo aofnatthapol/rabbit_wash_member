@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { emailSchema, passwordSchema, phoneSchema } from "../shared/account";
-import { defaultRewardId, memberCodeSchema, pointKinds, pointRequest, rewardCreate, rewardUpdate, type ManagedReward, type PointEntry, type PointRequest, type Reward } from "../shared/points";
+import { defaultRewardId, memberCodeSchema, pointKinds, pointRequest, rewardCreate, rewardUpdate, type ManagedReward, type MemberNotifications, type PointEntry, type PointNotification, type PointRequest, type Reward } from "../shared/points";
 import { requireRole, type AccountContext } from "./accounts/account-routes";
 import { createStaff } from "./accounts/staff";
 import { readJson } from "./http";
@@ -73,6 +73,29 @@ router.get("/member/history", requireRole("member"), async (c) => {
   `).bind(c.var.userId, cursor.data, STEP + 1).all();
   const items = results.slice(0, STEP);
   return c.json({ items, nextCursor: results.length > STEP ? items.at(-1)?.id ?? null : null });
+});
+
+router.get("/member/notifications", requireRole("member"), async (c) => {
+  const memberId = c.var.userId;
+  const [entries, rewards] = await c.env.DB.batch([
+    c.env.DB.prepare(`
+      SELECT t.id, t.kind, t.delta + COALESCE(paired.delta, 0) AS delta,
+        t.reward_name AS rewardName, t.created_at AS createdAt
+      FROM point_transactions t
+      LEFT JOIN point_transactions paired
+        ON paired.request_key = t.request_key AND paired.line = 2 AND paired.member_id = t.member_id
+      WHERE t.member_id = ? AND t.line = 1
+      ORDER BY t.id DESC LIMIT 12
+    `).bind(memberId),
+    c.env.DB.prepare(`
+      SELECT r.name, r.cost FROM rewards r JOIN members m ON m.user_id = ?
+      WHERE r.active = 1 AND r.cost <= m.points ORDER BY r.cost, r.id LIMIT 1
+    `).bind(memberId),
+  ]);
+  return c.json<MemberNotifications>({
+    items: entries.results as PointNotification[],
+    availableReward: (rewards.results[0] as MemberNotifications["availableReward"] | undefined) ?? null,
+  });
 });
 
 router.get("/staff/dashboard", staff, async (c) => {

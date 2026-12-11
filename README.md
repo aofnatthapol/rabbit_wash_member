@@ -24,6 +24,13 @@
 
 การปิดบัญชีและการเปลี่ยนรหัสผ่านจะยุติการเข้าสู่ระบบเดิมทุกอุปกรณ์ สมาชิกที่ยังเข้าใช้งานได้เปลี่ยนรหัสผ่านจากบัญชีของตนเองได้ ส่วนการส่งอีเมลยืนยันและลิงก์ตั้งรหัสผ่านใหม่ **ยังปิดอยู่** สมาชิกที่ลืมรหัสผ่านสามารถติดต่อร้านเพื่อขอความช่วยเหลือ ปัจจุบันหลังร้านยังไม่มีคำสั่งกู้บัญชีแทนสมาชิก
 
+### เปิดจากหน้าจอมือถือและดูการแจ้งเตือน
+
+- **iPhone** เปิดทางเข้าสมาชิกด้วย Safari แตะ **แชร์** แล้วเลือก **เพิ่มไปยังหน้าจอโฮม** เปิดตัวเลือก **เปิดเป็นเว็บแอป** ถ้ามี
+- **Android** เปิดทางเข้าสมาชิกด้วย Chrome แตะ **ติดตั้งแอป** เมื่อมีปุ่ม หรือแตะ **วิธีติดตั้งแอป** เพื่อดูขั้นตอน
+- **การแจ้งเตือนแต้ม** แตะไอคอนกระดิ่งหลังเข้าสู่ระบบ ดูรายการรับและใช้แต้มล่าสุดและรางวัลที่ใช้แต้มแลกได้ ซักและอบในรายการเดียวแสดงเป็นหนึ่งการแจ้งเตือน รายละเอียดอยู่ในหน้าประวัติ
+- **แจ้งเตือนแม้ปิดแอป** เมื่อลงชื่อเข้าใช้จากแอปที่ติดตั้งแล้วครั้งแรก แอปจะลองขอสิทธิ์ผ่านเบราว์เซอร์และสมัครรับแจ้งเตือนเมื่อได้รับอนุญาต หากเบราว์เซอร์ต้องการการแตะจากผู้ใช้ ให้เปิดจาก **ตั้งค่า → แจ้งเตือนแต้มบนอุปกรณ์นี้** บน iPhone/iPad ให้เปิดจากไอคอนบนหน้าจอโฮมแล้วกดเปิดในตั้งค่า การแจ้งเตือนใช้บัญชีและอุปกรณ์ปัจจุบัน
+
 ## ดูแลระบบจริง
 
 - ตรวจ [หน้าเข้าสู่ระบบร้าน](https://rabbitwashmember.hes-system-huahin.workers.dev/login) และ [API health](https://rabbitwashmember.hes-system-huahin.workers.dev/api/health) เมื่อเข้าใช้งานไม่ได้ ค่า `{"status":"ok"}` จาก API ยืนยันว่า Worker ติดต่อ D1 ได้
@@ -68,6 +75,14 @@ npx wrangler d1 export DB --remote --config deploy/production/wrangler.jsonc --o
 การอัปเดตปกติใช้ `BETTER_AUTH_SECRET` ที่ตั้งบน Cloudflare อยู่แล้ว หากติดตั้ง Worker ใหม่ ให้สร้าง secret แบบสุ่มอย่างน้อย 32 ไบต์ เก็บเป็นคีย์ `BETTER_AUTH_SECRET` ในไฟล์ JSON ส่วนตัวนอก Git และเพิ่ม `--secrets-file C:/private/rabbit-production-secrets.json` ในคำสั่ง deploy ครั้งแรก ส่วนอีเมลสำหรับสมาชิกต้องใช้ `RESEND_API_KEY` และ `RESEND_FROM_EMAIL` จากโดเมนผู้ส่งที่ยืนยันใน Resend แล้ว รวมถึงตรวจการส่งจริงก่อนเปิดบริการ [Cloudflare Vite และ Wrangler](https://developers.cloudflare.com/workers/local-development/wrangler-vs-vite/) · [Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/) · [Resend Verified Domains](https://resend.com/docs/dashboard/domains/introduction)
 
 ถ้าติดตั้งฐานใหม่ ให้สร้าง D1 และรัน migrations ก่อน คัดลอก config ของฐานเป้าหมายเป็น `wrangler.bootstrap.jsonc` ในโฟลเดอร์เดียวกัน ตั้ง `"remote": true` เฉพาะ binding `DB` แล้วเรียก `npm run admin:bootstrap:remote -- deploy/production/wrangler.bootstrap.jsonc` ตรวจชื่อและ ID ฐานที่แสดงก่อนกรอกอีเมลกับรหัสผ่านผ่านเทอร์มินัล คำสั่งนี้ใช้สร้าง Admin คนแรกครั้งเดียวต่อฐาน
+
+### เปิด Web Push
+
+เมื่ออนุมัติอัปเดต production ให้สำรองฐานแล้วใช้ migration `0006_web_push.sql` กับ D1 เดิม Migration เพิ่มตารางอุปกรณ์ที่สมัครรับแจ้งเตือนและตารางคิวส่ง Worker ใช้ Cron `*/5 * * * *` และหยิบงานครั้งละ 4 รายการ คัดลอกค่า `triggers` จากแม่แบบไปยัง config production ก่อน build
+
+ตั้ง Workers Secret ชื่อ `WEB_PUSH_VAPID` เป็น JSON หนึ่งบรรทัดที่มี `subject`, `publicKey` และ `privateKey` ใช้คู่คีย์ P-256 แบบ Base64URL สำหรับ VAPID โดย public key ใช้รูปแบบ uncompressed 65 ไบต์ และ private key ใช้ค่า `d` 32 ไบต์จาก JWK ตั้ง subject เป็น URL HTTPS ของร้านหรืออีเมลติดต่อที่ดูแลได้จริง แล้วเพิ่ม secret ผ่านไฟล์ JSON ส่วนตัวในคำสั่ง deploy ที่ได้รับอนุมัติ เก็บคู่คีย์เดิมให้การสมัครรับแจ้งเตือนยังใช้ได้ ใช้คู่คีย์แยกในเครื่องผ่าน `.dev.vars`
+
+ทดสอบส่งบน iPhone และ Android จริงก่อนประชาสัมพันธ์ เก็บไว้เฉพาะการแจ้งเตือนที่ตั้งใจเปิดรับ ข้อความบนหน้าจอล็อกแสดงเพียงว่ามีรายการใหม่ การเปิดข้อความต้องผ่านการเข้าสู่ระบบก่อนดูรายละเอียด ระบบลองส่งซ้ำแบบจำกัดเมื่อปลายทางขัดข้อง และตัดงานเก่าที่ค้างเกินหนึ่งชั่วโมง ประวัติแต้มในแอปยังดูได้แม้ข้อความส่งไม่ถึง [Web Push บน iPhone และ iPad](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) · [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 
 ## สำหรับนักพัฒนา
 
