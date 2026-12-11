@@ -18,8 +18,13 @@
   }
   .staff-shell .staff-award-dialog-header h2 { margin: 0; }
   .staff-shell .staff-award-dialog-close { inline-size: 2.75rem; padding: 0; flex: none; }
-  .staff-shell .staff-award-dialog > .staff-earn-entry { padding: 0; border: 0; box-shadow: none; }
-  .staff-shell .staff-award-dialog > .staff-earn-back { margin-block-end: .65rem; }
+  .staff-shell .staff-award-dialog.is-scanning { padding: clamp(.65rem, 2.7vw, 1rem); }
+  .staff-shell .staff-award-dialog.is-scanning .staff-award-dialog-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: .5rem;
+    text-align: center;
+  }
   .staff-shell .staff-earn-choices {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -53,15 +58,76 @@
   .staff-shell .staff-earn-choice strong { display: block; line-height: 1.25; }
   .staff-shell .staff-earn-choice small { display: block; margin-block-start: .3rem; color: var(--color-muted); line-height: 1.4; }
   .staff-shell .staff-camera-preview {
-    max-block-size: min(46dvh, 24rem);
-    aspect-ratio: 4 / 3;
-    margin-block: .8rem;
+    position: relative;
+    isolation: isolate;
+    max-block-size: min(62dvh, 26rem);
+    aspect-ratio: 4 / 5;
     overflow: hidden;
-    border-radius: .85rem;
+    border-radius: 1rem;
     background: var(--color-forest-dark);
   }
-  .staff-shell .staff-camera-preview video { inline-size: 100%; block-size: 100%; object-fit: contain; }
-  .staff-shell .staff-earn-entry .actions { margin-block-start: .75rem; }
+  .staff-shell .staff-camera-preview video {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+  .staff-shell .staff-camera-guide {
+    --guide-line: var(--color-paper);
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: min(67%, 15rem, 45dvh);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--color-ink) 34%, transparent);
+    background:
+      linear-gradient(var(--guide-line), var(--guide-line)) top left / 1.35rem 2px no-repeat,
+      linear-gradient(var(--guide-line), var(--guide-line)) top left / 2px 1.35rem no-repeat,
+      linear-gradient(var(--guide-line), var(--guide-line)) top right / 1.35rem 2px no-repeat,
+      linear-gradient(var(--guide-line), var(--guide-line)) top right / 2px 1.35rem no-repeat,
+      linear-gradient(var(--guide-line), var(--guide-line)) bottom left / 1.35rem 2px no-repeat,
+      linear-gradient(var(--guide-line), var(--guide-line)) bottom left / 2px 1.35rem no-repeat,
+      linear-gradient(var(--guide-line), var(--guide-line)) bottom right / 1.35rem 2px no-repeat,
+      linear-gradient(var(--guide-line), var(--guide-line)) bottom right / 2px 1.35rem no-repeat;
+  }
+  .staff-shell .staff-camera-status {
+    position: absolute;
+    inset: .65rem .65rem auto;
+    inline-size: fit-content;
+    margin-inline: auto;
+    padding: .35rem .7rem;
+    border-radius: .65rem;
+    background: color-mix(in srgb, var(--color-forest-dark) 90%, transparent);
+    color: var(--color-paper);
+    font-size: .85rem;
+    text-align: center;
+  }
+  .staff-shell .staff-camera-controls {
+    position: absolute;
+    inset: auto .65rem .65rem;
+    display: flex;
+    align-items: center;
+  }
+  .staff-shell .staff-camera-tool {
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    border: 1px solid color-mix(in srgb, var(--color-paper) 38%, transparent);
+    border-radius: .85rem;
+    background: color-mix(in srgb, var(--color-forest-dark) 90%, transparent);
+    color: var(--color-paper);
+    cursor: pointer;
+  }
+  .staff-shell .staff-camera-tool[aria-pressed="true"] { background: var(--color-mint); color: var(--color-forest-dark); }
+  .staff-shell .staff-camera-tool:focus-visible { outline-color: var(--color-paper); outline-offset: 2px; }
+  .staff-shell .staff-camera-tool:disabled { opacity: .65; }
+  .staff-shell .staff-camera-album { margin-inline-start: auto; }
+  @media (min-width: 58rem) {
+    .staff-shell .staff-camera-preview { aspect-ratio: 4 / 3; }
+  }
 
   .staff-shell .dashboard-home {
     display: grid;

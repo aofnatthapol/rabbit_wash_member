@@ -29,7 +29,8 @@ export function AwardMethodDialog({ dialog }: { dialog: RefObject<HTMLDialogElem
     } else location.assign(shopAwardManualPath);
   }
 
-  return <dialog ref={dialog} className="card reward-dialog staff-award-dialog" aria-labelledby="staff-award-dialog-title"
+  return <dialog ref={dialog} className={"card reward-dialog staff-award-dialog" + (scanning ? " is-scanning" : "")}
+    aria-labelledby="staff-award-dialog-title"
     onPointerDown={(event) => { backdropStart.current = isBackdrop(event); }}
     onClick={(event) => {
       if (backdropStart.current && isBackdrop(event)) closeDialog();
@@ -37,16 +38,13 @@ export function AwardMethodDialog({ dialog }: { dialog: RefObject<HTMLDialogElem
     }}
     onCancel={() => setScanning(false)} onClose={() => setScanning(false)}>
     <header className="staff-award-dialog-header">
-      <h2 id="staff-award-dialog-title">เลือกวิธีค้นหาสมาชิก</h2>
+      {scanning && <button type="button" className="button secondary staff-award-dialog-close" aria-label="กลับไปเลือกวิธีค้นหา"
+        onClick={() => setScanning(false)}><ArrowLeft size={19} aria-hidden="true" /></button>}
+      <h2 id="staff-award-dialog-title">{scanning ? "สแกนบัตรสมาชิก" : "เลือกวิธีค้นหาสมาชิก"}</h2>
       <button className="button secondary staff-award-dialog-close" type="button" aria-label="ปิดตัวเลือกให้แต้ม"
         onClick={closeDialog}><X size={19} aria-hidden="true" /></button>
     </header>
-    {scanning ? <>
-      <button type="button" className="button secondary staff-earn-back" onClick={() => setScanning(false)}>
-        <ArrowLeft size={16} aria-hidden="true" />กลับไปเลือกวิธีค้นหา
-      </button>
-      <MemberQrScanner onScan={openScannedMember} onManual={openManualSearch} />
-    </> : <div className="staff-earn-choices">
+    {scanning ? <MemberQrScanner onScan={openScannedMember} /> : <div className="staff-earn-choices">
       <button type="button" className="staff-earn-choice staff-earn-choice-primary" onClick={() => setScanning(true)}>
         <span className="staff-earn-choice-top">
           <span className="app-icon"><QrCode size={25} aria-hidden="true" /></span>
