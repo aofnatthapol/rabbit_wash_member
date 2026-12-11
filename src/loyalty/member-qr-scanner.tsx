@@ -178,24 +178,26 @@ export function MemberQrScanner({ onScan }: { onScan: (code: string) => void }) 
 
   async function toggleTorch() {
     if (!track || liveTrack.current !== track || torchPending) return;
-    if (torchOn) {
-      // Releasing the stream switches the lamp off even on cameras that ignore torch: false.
-      setTorchOn(false);
-      setTorchPending(true);
-      setAttempt(value => value + 1);
-      return;
-    }
+    const nextTorch = !torchOn;
     setPhotoMessage("");
     setTorchPending(true);
     try {
-      const constraint: MediaTrackConstraintSet & { torch: boolean } = { torch: true };
+      const constraint: MediaTrackConstraintSet & { torch: boolean } = { torch: nextTorch };
       await track.applyConstraints({ advanced: [constraint] });
       if (liveTrack.current !== track) return;
       const settings: MediaTrackSettings & { torch?: boolean } = track.getSettings();
-      if (settings.torch === false) throw new Error("Torch remained off");
-      setTorchOn(true);
+      if (typeof settings.torch === "boolean" && settings.torch !== nextTorch) {
+        throw new Error("Camera did not apply the torch setting");
+      }
+      setTorchOn(nextTorch);
     } catch {
-      if (liveTrack.current === track) setPhotoMessage("เปิดแฟลชไม่ได้");
+      if (liveTrack.current !== track) return;
+      if (nextTorch) {
+        setPhotoMessage("เปิดแฟลชไม่ได้");
+      } else {
+        // Release the camera to extinguish the lamp if the track cannot turn it off.
+        setAttempt(value => value + 1);
+      }
     } finally {
       if (liveTrack.current === track) setTorchPending(false);
     }

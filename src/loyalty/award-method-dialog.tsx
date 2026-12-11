@@ -36,7 +36,7 @@ export function AwardMethodDialog({ dialog }: { dialog: RefObject<HTMLDialogElem
       if (backdropStart.current && isBackdrop(event)) closeDialog();
       backdropStart.current = false;
     }}
-    onCancel={() => setScanning(false)} onClose={() => setScanning(false)}>
+    onClose={() => setScanning(false)}>
     <header className="staff-award-dialog-header">
       {scanning && <button type="button" className="button secondary staff-award-dialog-close" aria-label="กลับไปเลือกวิธีค้นหา"
         onClick={() => setScanning(false)}><ArrowLeft size={19} aria-hidden="true" /></button>}
