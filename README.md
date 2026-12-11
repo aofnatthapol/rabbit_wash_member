@@ -29,7 +29,7 @@
 - **เว็บสมาชิก** ตั้งปุ่มสมาชิกในริชเมนู LINE เป็น [ลิงก์เข้าสู่ระบบสมาชิก](https://rabbitwashmember.hes-system-huahin.workers.dev/customer) สมาชิกเปิดเว็บใน LINE และเข้าสู่ระบบด้วยบัญชี Rabbit Wash เดิมได้ [การตั้งค่า URI action ของ LINE](https://developers.line.biz/en/docs/messaging-api/actions/#uri-action)
 - **Rabbit Wash Shop** เจ้าของร้านและพนักงานเปิด [ทางเข้าแอปร้าน](https://rabbitwashmember.hes-system-huahin.workers.dev/dashboard/login) เพื่อกดติดตั้งแอปหรือดูวิธีติดตั้ง ไอคอน Rabbit Shop ใช้กระต่ายเดิมและเปิดไปที่ Dashboard
 
-- **การแจ้งเตือนแต้ม** แตะไอคอนกระดิ่งหลังเข้าสู่ระบบ ดูรายการรับและใช้แต้มล่าสุดและรางวัลที่ใช้แต้มแลกได้ ซักและอบในรายการเดียวแสดงเป็นหนึ่งการแจ้งเตือน รายละเอียดอยู่ในหน้าประวัติ
+- **รายการแต้มสมาชิก** เปิดเมนูประวัติเพื่อดูรายการรับและใช้แต้ม ลิงก์หน้าการแจ้งเตือนเดิมจะเปิดหน้าประวัติ
 
 ## ดูแลระบบจริง
 
@@ -76,13 +76,12 @@ npx wrangler d1 export DB --remote --config deploy/production/wrangler.jsonc --o
 
 ถ้าติดตั้งฐานใหม่ ให้สร้าง D1 และรัน migrations ก่อน คัดลอก config ของฐานเป้าหมายเป็น `wrangler.bootstrap.jsonc` ในโฟลเดอร์เดียวกัน ตั้ง `"remote": true` เฉพาะ binding `DB` แล้วเรียก `npm run admin:bootstrap:remote -- deploy/production/wrangler.bootstrap.jsonc` ตรวจชื่อและ ID ฐานที่แสดงก่อนกรอกอีเมลกับรหัสผ่านผ่านเทอร์มินัล คำสั่งนี้ใช้สร้าง Admin คนแรกครั้งเดียวต่อฐาน
 
-### Web Push สำหรับสมาชิกที่เคยติดตั้งแอป
+### Web Push สำหรับ Rabbit Wash Shop
 
-เมื่ออนุมัติอัปเดต production ให้สำรองฐานแล้วใช้ migration `0006_web_push.sql` กับ D1 เดิม Migration เพิ่มตารางอุปกรณ์ที่สมัครรับแจ้งเตือนและตารางคิวส่ง Worker ใช้ Cron `*/5 * * * *` และหยิบงานครั้งละ 4 รายการ คัดลอกค่า `triggers` จากแม่แบบไปยัง config production ก่อน build
-
-ตั้ง Workers Secret ชื่อ `WEB_PUSH_VAPID` เป็น JSON หนึ่งบรรทัดที่มี `subject`, `publicKey` และ `privateKey` ใช้คู่คีย์ P-256 แบบ Base64URL สำหรับ VAPID โดย public key ใช้รูปแบบ uncompressed 65 ไบต์ และ private key ใช้ค่า `d` 32 ไบต์จาก JWK ตั้ง subject เป็น URL HTTPS ของร้านหรืออีเมลติดต่อที่ดูแลได้จริง แล้วเพิ่ม secret ผ่านไฟล์ JSON ส่วนตัวในคำสั่ง deploy ที่ได้รับอนุมัติ เก็บคู่คีย์เดิมให้การสมัครรับแจ้งเตือนยังใช้ได้ ใช้คู่คีย์แยกในเครื่องผ่าน `.dev.vars`
-
-ทดสอบส่งบน iPhone และ Android จริงก่อนประชาสัมพันธ์ เก็บไว้เฉพาะการแจ้งเตือนที่ตั้งใจเปิดรับ ข้อความบนหน้าจอล็อกแสดงเพียงว่ามีรายการใหม่ การเปิดข้อความต้องผ่านการเข้าสู่ระบบก่อนดูรายละเอียด ระบบลองส่งซ้ำแบบจำกัดเมื่อปลายทางขัดข้อง และตัดงานเก่าที่ค้างเกินหนึ่งชั่วโมง ประวัติแต้มในแอปยังดูได้แม้ข้อความส่งไม่ถึง [Web Push บน iPhone และ iPad](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) · [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
+- เจ้าของร้านเปิด **ตั้งค่า → การแจ้งเตือน** แล้วเลือกสมาชิกสมัครใหม่ ให้แต้มสมาชิก หรือแลกรางวัล กดบันทึกและอนุญาตบนอุปกรณ์นั้น ยกเลิกตัวเลือกทั้งหมดแล้วกดบันทึกเพื่อปิดการส่งบนอุปกรณ์ การตั้งค่าผูกกับอุปกรณ์และเซสชันร้าน จึงต้องเปิดรับใหม่เมื่อเริ่มเซสชันใหม่
+- ก่อน deploy ให้สำรอง D1 รัน migration `0007_shop_web_push.sql` แล้วตรวจว่าคอนฟิก production มี Cron `*/5 * * * *` ตามแม่แบบ Migration หยุดเข้าคิวแจ้งเตือนสมาชิกและเพิ่มตารางสำหรับร้าน Worker ส่งตามรอบ Cron และลองใหม่เมื่อบริการส่งขัดข้อง
+- ใช้ Workers Secret `WEB_PUSH_VAPID` ที่ตั้งไว้สำหรับ Worker เดิม หรือกำหนดเป็น JSON ที่มี `subject`, `publicKey` และ `privateKey` ของคู่คีย์ P-256 แบบ Base64URL ตั้ง `subject` เป็น HTTPS ของร้านหรืออีเมลติดต่อ แล้วเพิ่ม secret ผ่านไฟล์ JSON ส่วนตัวในการ deploy ที่ได้รับอนุมัติ
+- บน iPhone และ iPad เปิด Rabbit Wash Shop จากไอคอนหน้าจอโฮมก่อนตั้งค่า ข้อความแจ้งเตือนระบุเฉพาะประเภทกิจกรรม และนำไปเปิด Dashboard เมื่อแตะ [Web Push บน iPhone และ iPad](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
 
 ## สำหรับนักพัฒนา
 

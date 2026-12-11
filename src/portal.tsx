@@ -6,8 +6,7 @@ import { InstallApp } from "./account/install-app";
 import { ApiError, json, request } from "./api";
 import { BackOffice } from "./loyalty/back-office";
 import { MemberArea, useMember } from "./loyalty/member";
-import { LegacyPushSettings } from "./loyalty/push-settings";
-import { dashboardPages, dashboardSettings, memberPages, memberSettings, notificationsRoute, shopLoginPath, type PortalRoute } from "./portal-routes";
+import { dashboardPages, dashboardSettings, memberPages, memberSettings, shopLoginPath, type PortalRoute } from "./portal-routes";
 
 export function Portal({ route }: { route: PortalRoute }) {
   const memberArea = route.area === "member";
@@ -79,10 +78,6 @@ export function Portal({ route }: { route: PortalRoute }) {
     {skipNavigation}
     <header className="member-topbar"><div>{brand}{navigation}
       <div className="member-header-actions">
-        <a className="button secondary account-icon" href={notificationsRoute.path} aria-label={notificationsRoute.title}
-          aria-current={route.page === "notifications" ? "page" : undefined}>
-          <notificationsRoute.icon size={21} aria-hidden="true" />
-        </a>
         <a className="button secondary account-icon" href="/member/account" aria-label="ข้อมูลบัญชี"
           aria-current={route.page === "account" ? "page" : undefined}>
           <UserRound size={21} aria-hidden="true" />
@@ -95,7 +90,7 @@ export function Portal({ route }: { route: PortalRoute }) {
         <h1 id="member-page-title">{route.title}</h1>
       </div>
       {settingsBack}
-      {route.page === "settings" ? <><SettingsMenu signOut={signOut} /><LegacyPushSettings /></> :
+      {route.page === "settings" ? <SettingsMenu signOut={signOut} /> :
         <MemberArea page={route.page} member={member} failed={memberFailed} />}
     </main>
   </div>;
@@ -114,14 +109,14 @@ export function Portal({ route }: { route: PortalRoute }) {
       </header>
       {logoutNotice}
       {settingsBack}
-      {route.page === "settings" ? <><SettingsMenu shop signOut={signOut} /><InstallApp /></> :
+      {route.page === "settings" ? <><SettingsMenu shop admin={admin} signOut={signOut} /><InstallApp /></> :
         <BackOffice admin={admin} area={route.page} accounts={<AdminAccounts />} />}
     </main>
   </div>;
 }
 
-function SettingsMenu({ shop = false, signOut }: { shop?: boolean; signOut: ReactNode }) {
-  const options = shop ? dashboardSettings : memberSettings;
+function SettingsMenu({ shop = false, admin = false, signOut }: { shop?: boolean; admin?: boolean; signOut: ReactNode }) {
+  const options = shop ? dashboardSettings.filter((item) => admin || item.page !== "notifications") : memberSettings;
   return <ul className="card portal-form-page settings-menu" role="list">
     {options.map((item) => <li key={item.path}><SettingsOption item={item} /></li>)}
     <li>{signOut}</li>

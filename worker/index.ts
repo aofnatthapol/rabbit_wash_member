@@ -1,11 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import api from "./api";
 import { pushKeys } from "./push/config";
-import { deliverPointPush } from "./push/delivery";
+import { deliverShopPush } from "./push/delivery";
 
 class ApiRuntime extends DurableObject<Env> {
-  sendPointPush() {
-    return deliverPointPush(this.env);
+  sendShopPush() {
+    return deliverShopPush(this.env);
   }
 
   fetch(request: Request) {
@@ -29,7 +29,7 @@ const shopShell = new HTMLRewriter()
 
 export default {
   async scheduled(_event, env) {
-    if (pushKeys(env)) await env.API_RUNTIME.getByName("point-push", { locationHint: "apac" }).sendPointPush();
+    if (pushKeys(env)) await env.API_RUNTIME.getByName("shop-push", { locationHint: "apac" }).sendShopPush();
   },
 
   async fetch(request, env) {

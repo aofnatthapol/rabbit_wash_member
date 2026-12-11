@@ -5,6 +5,7 @@ import { ApiError, json, request, requestWithStatus } from "../api";
 import { shopLoginPath, type DashboardPage } from "../portal-routes";
 import { PasswordChange } from "./member";
 import { RewardManagement } from "./reward-management";
+import { ShopNotificationSettings } from "./shop-notification-settings";
 
 type Member = { id: string; memberCode: string; points: number; active: number };
 type Page<Row, Cursor = string> = { items: Row[]; nextCursor: Cursor | null };
@@ -35,6 +36,8 @@ export function BackOffice({ admin, area, accounts }: { admin: boolean; area: Ex
   if (area === "account") return <DashboardAccounts admin={admin} accounts={accounts} />;
   if (area === "password") return <div className="portal-form-page"><PasswordChange shop /></div>;
   if (area === "overview" || area === "shop-contact") return <DashboardSummary page={area} admin={admin} />;
+  if (area === "notifications") return admin ? <ShopNotificationSettings /> :
+    <p className="notice error" role="alert">หน้านี้สำหรับเจ้าของร้าน</p>;
   if (area === "manage-rewards") return admin ? <RewardManagement /> :
     <p className="notice error" role="alert">หน้านี้สำหรับเจ้าของร้าน</p>;
   return <LoyaltyWorkspace admin={admin} page={area} />;

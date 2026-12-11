@@ -20,6 +20,9 @@ let page;
 if (portal) {
   page = <Portal route={portal} />;
 } else switch (path) {
+  case "/member/notifications":
+    location.replace("/member/history");
+    break;
   case "/back-office":
     location.replace("/dashboard" + location.search);
     break;

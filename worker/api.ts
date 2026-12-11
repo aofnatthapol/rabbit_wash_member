@@ -8,7 +8,6 @@ import { readJson } from "./http";
 import points from "./point-routes";
 import passwords, { credentialForEmail } from "./accounts/password";
 import push from "./push/routes";
-import { pushKeys } from "./push/config";
 const app = new Hono<{ Bindings: Env }>();
 
 app.use("/api/*", async (c, next) => {
@@ -96,11 +95,6 @@ app.post("/api/auth/login", async (c) => {
   if (!allowed || !credential || credential !== await credentialForEmail(c.env.DB, input.data.email)) {
     if (result.token) await c.env.DB.prepare("DELETE FROM session WHERE token = ?").bind(result.token).run();
     return c.json({ error: "invalid_credentials" }, 401);
-  }
-  if (role === "member" && pushKeys(c.env)) {
-    const previous = await readAuthSession(c.env, c.req.raw.headers, "customer");
-    if (previous) await c.env.DB.prepare("DELETE FROM push_subscriptions WHERE session_id=?")
-      .bind(previous.session.session.id).run();
   }
   for (const cookie of response.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
   return c.json({ authenticated: true });
