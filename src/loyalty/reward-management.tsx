@@ -42,13 +42,7 @@ export function RewardManagement() {
 
   return <div className={"reward-management" + (editing !== undefined ? " is-editing" : "")}>
     {message && <p role="status" className="notice success">{message}</p>}
-    {editing !== undefined && <RewardEditor key={editing?.id ?? "new"} reward={editing}
-      onCancel={() => setEditing(undefined)} onReload={reload}
-      onSaved={(saved) => {
-        setMessage(`บันทึก «${saved.name}» แล้ว · ${saved.active ? "เปิดให้แลก" : "ปิดการแลก"}`);
-        reload();
-      }} />}
-    <section className="card" aria-labelledby="reward-list-title">
+    <section className="card staff-managed-reward-list" aria-labelledby="reward-list-title">
       <div className="management-heading">
         <h2 className="app-section-title" id="reward-list-title"><Gift size={20} aria-hidden="true" />รางวัลของร้าน</h2>
         {editing === undefined && <button type="button" className="button" onClick={() => { setMessage(""); setEditing(null); }}>
@@ -75,6 +69,12 @@ export function RewardManagement() {
           </li>)}
         </ul>}
     </section>
+    {editing !== undefined && <RewardEditor key={editing?.id ?? "new"} reward={editing}
+      onCancel={() => setEditing(undefined)} onReload={reload}
+      onSaved={(saved) => {
+        setMessage(`บันทึก «${saved.name}» แล้ว · ${saved.active ? "เปิดให้แลก" : "ปิดการแลก"}`);
+        reload();
+      }} />}
   </div>;
 }
 

@@ -1,4 +1,68 @@
 @layer components {
+  .staff-shell .staff-earn-entry { inline-size: 100%; max-inline-size: 46rem; }
+  .staff-shell .staff-earn-back { margin-block-end: .8rem; gap: .45rem; }
+  .staff-shell .staff-back-to-members.staff-back-to-methods { display: inline-flex; }
+  .staff-shell :is(.staff-award-nav, .dashboard-primary-task) { cursor: pointer; }
+  .staff-shell .staff-award-dialog {
+    max-inline-size: 32rem;
+    padding: clamp(1rem, 4vw, 1.55rem);
+    border-radius: 1.4rem;
+    box-shadow: 0 16px 48px color-mix(in srgb, var(--color-ink) 18%, transparent);
+  }
+  .staff-shell .staff-award-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+    margin-block-end: .65rem;
+  }
+  .staff-shell .staff-award-dialog-header h2 { margin: 0; }
+  .staff-shell .staff-award-dialog-close { inline-size: 2.75rem; padding: 0; flex: none; }
+  .staff-shell .staff-award-dialog > .staff-earn-entry { padding: 0; border: 0; box-shadow: none; }
+  .staff-shell .staff-award-dialog > .staff-earn-back { margin-block-end: .65rem; }
+  .staff-shell .staff-earn-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(.5rem, 2.3vw, .9rem);
+    margin-block-start: .9rem;
+  }
+  .staff-shell .staff-earn-choice {
+    display: grid;
+    align-content: space-between;
+    gap: .85rem;
+    min-inline-size: 0;
+    min-block-size: 8.4rem;
+    padding: clamp(.7rem, 3vw, 1.1rem);
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: linear-gradient(145deg, var(--color-paper), var(--color-canvas));
+    color: var(--color-ink);
+    text-align: start;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white 70%, transparent);
+  }
+  .staff-shell .staff-earn-choice-primary {
+    border-color: color-mix(in srgb, var(--color-wanderlust-green) 65%, var(--color-line));
+    background: linear-gradient(145deg, var(--color-cream), var(--color-mint));
+  }
+  .staff-shell .staff-earn-choice:hover { border-color: var(--color-wanderlust-green); box-shadow: 0 3px 12px color-mix(in srgb, var(--color-forest) 14%, transparent); }
+  .staff-shell .staff-earn-choice:focus-visible { outline-offset: 2px; }
+  .staff-shell .staff-earn-choice-top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; color: var(--color-forest); }
+  .staff-shell .staff-earn-choice-top .app-icon { inline-size: 2.7rem; block-size: 2.7rem; border-radius: .8rem; }
+  .staff-shell .staff-earn-choice-primary .app-icon { background: var(--color-paper); }
+  .staff-shell .staff-earn-choice strong { display: block; line-height: 1.25; }
+  .staff-shell .staff-earn-choice small { display: block; margin-block-start: .3rem; color: var(--color-muted); line-height: 1.4; }
+  .staff-shell .staff-camera-preview {
+    max-block-size: min(46dvh, 24rem);
+    aspect-ratio: 4 / 3;
+    margin-block: .8rem;
+    overflow: hidden;
+    border-radius: .85rem;
+    background: var(--color-forest-dark);
+  }
+  .staff-shell .staff-camera-preview video { inline-size: 100%; block-size: 100%; object-fit: contain; }
+  .staff-shell .staff-earn-entry .actions { margin-block-start: .75rem; }
+
   .staff-shell .dashboard-home {
     display: grid;
     align-items: start;
@@ -33,14 +97,14 @@
     gap: .3rem;
   }
 
-  .staff-shell .dashboard-shortcuts a {
+  .staff-shell .dashboard-shortcuts :is(a, button) {
     min-block-size: 3.25rem;
     border: 1px solid transparent;
     border-radius: .75rem;
     padding: .35rem .65rem;
   }
 
-  .staff-shell .dashboard-shortcuts a:hover { border-color: var(--color-line); }
+  .staff-shell .dashboard-shortcuts :is(a, button):hover { border-color: var(--color-line); }
   .staff-shell .dashboard-shortcuts .dashboard-primary-task { background: var(--color-mint); }
   .staff-shell .dashboard-primary-task:hover { border-color: var(--color-wanderlust-green); }
   .staff-shell .dashboard-shortcuts .app-icon { inline-size: 2.15rem; block-size: 2.15rem; border-radius: .55rem; }
@@ -67,6 +131,7 @@
   .staff-shell .staff-directory td:last-child { text-align: end; }
   .staff-shell .staff-directory tbody th strong { font-variant-numeric: tabular-nums; letter-spacing: .015em; }
   .staff-shell .staff-member-record .points-value { padding: .65rem .85rem; }
+  .staff-shell .staff-member-record h2[tabindex="-1"]:focus { outline: none; }
   .staff-shell .staff-points-label { display: block; color: var(--color-forest); font-size: .8125rem; font-weight: 600; }
   .staff-shell .staff-member-record .points-value strong { font-size: clamp(1.85rem, 4vw, 2.65rem); line-height: 1.12; }
   .staff-shell .member-workspace-links a {
@@ -82,6 +147,76 @@
   .staff-shell .member-workspace-links a:hover { background: var(--color-mint); }
   .staff-shell .staff-back-to-members { display: none; margin-block-end: .75rem; }
   .staff-shell .point-forms .point-submit { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .staff-shell .staff-redemption-layout > *,
+  .staff-shell .staff-history-layout > *,
+  .staff-shell .staff-earn-layout > * { min-inline-size: 0; }
+
+  .staff-shell .staff-earn-guide dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-block: .9rem; }
+  .staff-shell .staff-earn-guide dl > div,
+  .staff-shell .staff-redemption-summary > div { border-radius: .75rem; padding: .65rem .8rem; background: var(--color-canvas); }
+  .staff-shell .staff-earn-guide dt { display: flex; align-items: center; gap: .45rem; }
+  .staff-shell .staff-earn-guide dd { margin-block-start: .25rem; }
+  .staff-shell .staff-earn-guide p,
+  .staff-shell .staff-history-empty p { color: var(--color-muted); font-size: .9rem; }
+
+  .staff-shell .staff-reward-choices {
+    display: grid;
+    gap: .55rem;
+    max-block-size: min(42dvh, 22rem);
+    margin-block: .8rem;
+    padding: .2rem;
+    overflow: auto;
+  }
+  .staff-shell .staff-reward-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .65rem;
+    min-block-size: 3.35rem;
+    padding: .65rem .75rem;
+    border: 1px solid var(--color-line);
+    border-radius: .75rem;
+    cursor: pointer;
+  }
+  .staff-shell .staff-reward-option:hover { border-color: var(--color-wanderlust-green); }
+  .staff-shell .staff-reward-option:has(:checked) { border-color: var(--color-wanderlust-green); background: var(--color-mint); }
+  .staff-shell .staff-reward-option:has(:disabled) { cursor: default; }
+  .staff-shell .staff-reward-option input { inline-size: 1rem; block-size: 1rem; accent-color: var(--color-forest); }
+  .staff-shell .staff-reward-option-name { overflow-wrap: anywhere; }
+  .staff-shell .staff-reward-option small { display: block; color: var(--color-muted); }
+  .staff-shell .staff-reward-option-cost { text-align: end; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .staff-shell .staff-redemption-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin-block: .85rem; }
+  .staff-shell .staff-redemption-summary > div { padding-inline: clamp(.5rem, 1.2vw, .8rem); }
+  .staff-shell .staff-redemption-summary > div:last-child { background: var(--color-mint); }
+  .staff-shell .staff-redemption-summary dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .staff-shell .staff-history-layout .search-fields { margin-block-end: 0; }
+  .staff-shell .staff-history-layout .directory-reset { margin-block-start: .3rem; }
+  .staff-shell .staff-history-context { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .8rem; }
+  .staff-shell .staff-history-context h2,
+  .staff-shell .staff-history-context .member-workspace-links { margin: 0; }
+  .staff-shell .staff-history-context .points-value { padding: .35rem .55rem; }
+  .staff-shell .staff-history-context .points-value strong { font-size: 1rem; }
+  .staff-shell .staff-history-context .staff-points-label { display: inline; margin-inline-end: .35rem; }
+  .staff-shell .staff-history-context .member-workspace-links { margin-inline-start: auto; }
+  .staff-shell .staff-history-filter { display: flex; align-items: center; gap: .5rem; }
+  .staff-shell .staff-history-table { margin-block: .65rem; }
+  .staff-shell .staff-history-table :is(td, th) { overflow-wrap: anywhere; }
+  .staff-shell .staff-history-table :is(.staff-history-change, .staff-history-balance) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .staff-shell .staff-history-table .staff-history-time,
+  .staff-shell .staff-history-table .staff-history-actor { color: var(--color-muted); }
+  .staff-shell .staff-history-table :is(th, td) { padding-block: .7rem; }
+  .staff-shell .staff-history-table .reverse-form { max-inline-size: 20rem; }
+  .staff-shell .staff-history-table .reverse-form button { margin-block-start: .45rem; }
+  .staff-shell .shop-accounts-toolbar { display: flex; justify-content: flex-end; }
+  .staff-shell .shop-accounts-roster,
+  .staff-shell #shop-add-staff { min-inline-size: 0; }
+  .staff-shell .shop-account-filters .button { min-block-size: 2.75rem; }
+  .staff-shell .shop-accounts-roster .data-table tbody th { max-inline-size: 0; inline-size: 55%; }
+
   .staff-shell .service-picker { margin-block: .25rem 1rem; }
   .staff-shell .service-picker legend { margin-block-end: .5rem; font-weight: 600; }
   .staff-shell .service-picker > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
@@ -126,9 +261,61 @@
   }
 
   @media (max-width: 57.999rem) {
+    .staff-shell .portal-navigation .staff-award-nav {
+      background: var(--color-forest);
+      color: var(--color-paper);
+      font-weight: 700;
+    }
+    .staff-shell .portal-navigation .staff-award-nav:is(:hover, [aria-current="page"]) {
+      background: var(--color-forest-dark);
+      color: var(--color-paper);
+    }
     .staff-shell .loyalty-layout.has-selected-member > .staff-directory,
     .staff-shell .staff-workspace-placeholder { display: none; }
     .staff-shell .staff-back-to-members { display: inline-flex; }
+    .staff-shell .staff-transaction-action {
+      position: sticky;
+      z-index: 1;
+      bottom: calc(4.25rem + env(safe-area-inset-bottom));
+      padding-block: .35rem;
+      background: var(--color-paper);
+    }
+    .staff-shell .staff-transaction-action .button { inline-size: 100%; }
+    .staff-shell .staff-history-table,
+    .staff-shell .staff-history-table tbody { display: block; }
+    .staff-shell .staff-history-table thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .staff-shell .staff-history-table tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "item change" "time balance" "actor actor";
+      gap: .2rem .6rem;
+      padding-block: .7rem;
+      align-items: start;
+    }
+    .staff-shell .staff-history-table tbody :is(th, td) { padding: 0; }
+    .staff-shell .staff-history-context .member-workspace-links { margin-inline-start: 0; }
+    .staff-shell .staff-history-context .staff-points-label { display: block; }
+    .staff-shell .staff-history-item { grid-area: item; }
+    .staff-shell .staff-history-time { grid-area: time; font-size: .8rem; }
+    .staff-shell .staff-history-actor { grid-area: actor; font-size: .8rem; }
+    .staff-shell .staff-history-change { grid-area: change; }
+    .staff-shell .staff-history-balance { grid-area: balance; font-size: .8rem; }
+  }
+
+  @media (max-width: 47.999rem) {
+    .staff-shell .dashboard-actions { grid-row: 1; }
+  }
+
+  @media (max-width: 74.999rem) {
+    .staff-shell .shop-accounts:has(#shop-add-staff:not([hidden])) .shop-accounts-roster { display: none; }
+    .staff-shell .reward-management.is-editing .staff-managed-reward-list { display: none; }
   }
 
   @media (max-width: 23.999rem) {
@@ -147,12 +334,23 @@
     .staff-shell .loyalty-layout { grid-template-columns: minmax(17.5rem, .86fr) minmax(0, 1.25fr); }
     .staff-shell .staff-directory .table-scroll { max-block-size: min(62dvh, 42rem); }
     .staff-shell .staff-directory .data-table thead { position: sticky; inset-block-start: 0; z-index: 1; }
+    .staff-shell .staff-history-balance-label { display: none; }
   }
 
   @media (min-width: 75rem) {
     .staff-shell .loyalty-layout { grid-template-columns: minmax(19rem, 25rem) minmax(0, 1fr); }
-    .staff-shell .shop-accounts { grid-template-columns: minmax(17rem, .85fr) minmax(0, 1.4fr); align-items: start; }
+    .staff-shell .shop-accounts:has(#shop-add-staff:not([hidden])) {
+      grid-template-columns: minmax(0, 1.45fr) minmax(17rem, .85fr);
+      align-items: start;
+    }
+    .staff-shell .shop-accounts-toolbar { grid-column: 1 / -1; }
     .staff-shell .reward-management.is-editing { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: start; }
     .staff-shell .reward-management > .notice { grid-column: 1 / -1; }
+  }
+
+  @media (min-width: 58rem) {
+    .staff-shell .loyalty-layout.staff-redemption-layout { grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 23rem); }
+    .staff-shell .loyalty-layout.staff-history-layout { grid-template-columns: minmax(0, 1fr); }
+    .staff-shell .staff-history-layout .search-fields { max-inline-size: 38rem; }
   }
 }

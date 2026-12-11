@@ -62,10 +62,13 @@ const accountId = z.uuid();
 accounts.get("/admin/accounts", requireRole("admin"), async (c) => {
   const cursor = c.req.query("cursor") ?? "";
   if (cursor && !accountId.safeParse(cursor).success) return c.json({ error: "invalid_cursor" }, 400);
+  const role = z.enum(["member", "staff"]).optional().safeParse(c.req.query("role"));
+  if (!role.success) return c.json({ error: "invalid_filter" }, 400);
+  const filter = role.data ?? null;
   const { results } = await c.env.DB.prepare(`
     SELECT id, email, role, active FROM users
-    WHERE id > ? AND role IN ('member', 'staff') ORDER BY id LIMIT ?
-  `).bind(cursor, pageSize + 1).all<ManagedAccount>();
+    WHERE id > ? AND role IN ('member', 'staff') AND (? IS NULL OR role = ?) ORDER BY id LIMIT ?
+  `).bind(cursor, filter, filter, pageSize + 1).all<ManagedAccount>();
   const items = results.slice(0, pageSize).map((row) => ({ ...row, active: row.active === 1 }));
   return c.json({ items, nextCursor: results.length > pageSize ? items.at(-1)?.id ?? null : null });
 });

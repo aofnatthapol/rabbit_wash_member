@@ -177,10 +177,10 @@
   .install-guide-options dt { @apply mb-0.5 font-semibold text-forest-dark; }
   .install-guide-options dd { @apply m-0 font-normal text-ink; }
   .portal-navigation { @apply flex items-stretch gap-0.5; }
-  .portal-navigation a { @apply flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-muted no-underline; }
-  .portal-navigation a svg { @apply shrink-0; }
-  .portal-navigation a:hover { @apply bg-canvas text-forest; }
-  .portal-navigation a[aria-current="page"] { @apply bg-mint text-ink; }
+  .portal-navigation :is(a, button) { @apply flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-muted no-underline; }
+  .portal-navigation :is(a, button) svg { @apply shrink-0; }
+  .portal-navigation :is(a, button):hover { @apply bg-canvas text-forest; }
+  .portal-navigation :is(a, button)[aria-current="page"] { @apply bg-mint text-ink; }
   .portal-form-page { @apply min-w-0 w-full max-w-2xl; }
   .settings-menu { @apply list-none p-0; }
   .settings-menu > li + li::before {
@@ -368,9 +368,9 @@
   .loyalty-layout { @apply grid min-w-0 items-start gap-4; }
   .dashboard-metrics { @apply grid gap-3 sm:grid-cols-2; }
   .dashboard-shortcuts { @apply grid gap-3 lg:grid-cols-3; }
-  .dashboard-shortcuts a { @apply flex items-center gap-2.5 text-sm text-forest no-underline; }
-  .dashboard-shortcuts a:hover { @apply bg-mint; }
-  .dashboard-shortcuts a svg:last-child { @apply ml-auto shrink-0; }
+  .dashboard-shortcuts :is(a, button) { @apply flex items-center gap-2.5 text-left text-sm font-bold text-forest no-underline; }
+  .dashboard-shortcuts :is(a, button):hover { @apply bg-mint; }
+  .dashboard-shortcuts :is(a, button) > svg:last-child { @apply ml-auto shrink-0; }
   .member-workspace-links { @apply mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm; }
   .staff-metric { @apply grid content-center grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3; background: color-mix(in srgb, var(--color-matcha) 21%, var(--color-paper)); }
   .staff-metric .app-icon { @apply row-span-2; }
@@ -422,7 +422,7 @@
       padding-block-end: calc(.3rem + env(safe-area-inset-bottom));
       box-shadow: 0 -4px 14px color-mix(in srgb, var(--color-ink) 9%, transparent);
     }
-    .portal-navigation a {
+    .portal-navigation :is(a, button) {
       @apply flex min-h-13 min-w-0 flex-1 flex-col justify-center gap-0.5 px-0.5 text-center;
       font-size: clamp(.66rem, 2.8vw, .76rem);
       white-space: nowrap;

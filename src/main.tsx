@@ -6,7 +6,7 @@ import "@fontsource/ibm-plex-sans-thai/700.css";
 import { AccountForm } from "./account/account-form";
 import { AccountEmailForm } from "./account/account-email";
 import { Portal } from "./portal";
-import { findPortalRoute, shopAppLogin } from "./portal-routes";
+import { findPortalRoute, rewardSettingsPath, shopAccountPath, shopAppLogin } from "./portal-routes";
 import "./style.css";
 import "./member-ui.css";
 import "./staff-ui.css";
@@ -25,6 +25,12 @@ if (portal) {
     break;
   case "/back-office":
     location.replace("/dashboard" + location.search);
+    break;
+  case "/dashboard/rewards/manage":
+    location.replace(rewardSettingsPath + location.search + location.hash);
+    break;
+  case "/dashboard/account":
+    location.replace(shopAccountPath + location.search + location.hash);
     break;
   case "/":
   case "/login":

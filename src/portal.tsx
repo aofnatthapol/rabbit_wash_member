@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, LogOut, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { accountArea, type AuthArea } from "../shared/account";
 import { accountPath, type Session } from "./account/account-form";
 import { InstallApp } from "./account/install-app";
 import { ApiError, json, request } from "./api";
 import { BackOffice } from "./loyalty/back-office";
+import { AwardMethodDialog } from "./loyalty/award-method-dialog";
 import { MemberArea, useMember } from "./loyalty/member";
 import { dashboardPages, dashboardSettings, memberPages, memberSettings, shopLoginPath, type PortalRoute } from "./portal-routes";
 
@@ -16,6 +17,10 @@ export function Portal({ route }: { route: PortalRoute }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
+  const awardMethods = useRef<HTMLDialogElement>(null);
+  const openAwardMethods = useCallback(() => {
+    if (awardMethods.current && !awardMethods.current.open) awardMethods.current.showModal();
+  }, []);
   const { member, failed: memberFailed } = useMember(session?.user.role === "member");
 
   useEffect(() => {
@@ -67,9 +72,12 @@ export function Portal({ route }: { route: PortalRoute }) {
   </a>;
   const skipNavigation = <a className="skip-navigation" href="#portal-main">ข้ามไปเนื้อหา</a>;
   const navigation = <nav className="portal-navigation" aria-label={memberArea ? "เมนูสมาชิก" : "เมนูร้านค้า"}>
-    {(memberArea ? memberPages.filter((item) => item.page !== "account") : dashboardPages).map(({ path, label, icon: Icon }) =>
-      <a key={path} href={path} aria-current={path === route.path || (settingsDetail && path === settingsPath) ||
-        (route.page === "manage-rewards" && path === "/dashboard/rewards") ? "page" : undefined}>
+    {(memberArea ? memberPages.filter((item) => item.page !== "account") : dashboardPages).map(({ page, path, label, icon: Icon }) =>
+      page === "members" ? <button key={path} type="button" className="staff-award-nav" aria-haspopup="dialog"
+        onClick={openAwardMethods} aria-current={path === route.path ? "page" : undefined}>
+        <Icon size={23} aria-hidden="true" /><span>{label}</span>
+      </button> : <a key={path} href={path}
+        aria-current={path === route.path || (settingsDetail && path === settingsPath) ? "page" : undefined}>
         <Icon size={19} aria-hidden="true" /><span>{label}</span>
       </a>)}
   </nav>;
@@ -110,13 +118,14 @@ export function Portal({ route }: { route: PortalRoute }) {
       {logoutNotice}
       {settingsBack}
       {route.page === "settings" ? <><SettingsMenu shop admin={admin} signOut={signOut} /><InstallApp /></> :
-        <BackOffice admin={admin} area={route.page} accounts={<AdminAccounts />} />}
+        <BackOffice admin={admin} area={route.page} accounts={<AdminAccounts />} openAwardMethods={openAwardMethods} />}
     </main>
+    <AwardMethodDialog dialog={awardMethods} />
   </div>;
 }
 
 function SettingsMenu({ shop = false, admin = false, signOut }: { shop?: boolean; admin?: boolean; signOut: ReactNode }) {
-  const options = shop ? dashboardSettings.filter((item) => admin || item.page !== "notifications") : memberSettings;
+  const options = shop ? dashboardSettings.filter((item) => admin || !("adminOnly" in item)) : memberSettings;
   return <ul className="card portal-form-page settings-menu" role="list">
     {options.map((item) => <li key={item.path}><SettingsOption item={item} /></li>)}
     <li>{signOut}</li>
@@ -145,6 +154,7 @@ function handleReadError(error: unknown, onError: () => void) {
 
 type ManagedAccount = { id: string; email: string; role: "member" | "staff"; active: boolean };
 type AccountPage = { items: ManagedAccount[]; nextCursor: string | null };
+const roleFilters = { all: "ทั้งหมด", member: "สมาชิก", staff: "พนักงาน" } as const;
 
 function AdminAccounts() {
   const [page, setPage] = useState<AccountPage>();
@@ -152,21 +162,27 @@ function AdminAccounts() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
+  const [role, setRole] = useState<keyof typeof roleFilters>("all");
 
   useEffect(() => {
     const controller = new AbortController();
-    void request<AccountPage>("/api/admin/accounts", { signal: controller.signal }).then(setPage)
+    const query = role === "all" ? "" : "?role=" + role;
+    void request<AccountPage>("/api/admin/accounts" + query, { signal: controller.signal }).then((value) => {
+      if (!controller.signal.aborted) setPage(value);
+    })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) handleReadError(error, () => setFailure(true));
       });
     return () => controller.abort();
-  }, []);
+  }, [role]);
 
   async function more(cursor: string) {
     setMessage("");
     setPending(true);
     try {
-      const next = await request<AccountPage>("/api/admin/accounts?cursor=" + encodeURIComponent(cursor));
+      const query = new URLSearchParams({ cursor });
+      if (role !== "all") query.set("role", role);
+      const next = await request<AccountPage>("/api/admin/accounts?" + query);
       setPage((current) => ({ ...next, items: [...(current?.items ?? []), ...next.items] }));
     } catch (error) {
       handleReadError(error, () => {
@@ -205,15 +221,25 @@ function AdminAccounts() {
     }
   }
 
-  if (!page) return failure ? <LoadError /> : <p role="status">กำลังโหลดบัญชี…</p>;
-
   return (
     <div className="admin-stack">
       <section className="card" aria-busy={pending}>
         <h2>บัญชีสมาชิกและพนักงาน</h2>
-        {page.items.length === 0 && <p className="empty-state">ยังไม่มีบัญชีสมาชิกหรือพนักงาน</p>}
+        <div className="actions shop-account-filters" role="group" aria-label="ประเภทบัญชี">
+          {(Object.keys(roleFilters) as (keyof typeof roleFilters)[]).map((option) =>
+            <button key={option} className="button secondary" type="button" aria-pressed={role === option} disabled={pending}
+              onClick={() => {
+                if (option === role) return;
+                setRole(option);
+                setPage(undefined);
+                setFailure(false);
+                setMessage("");
+              }}>{roleFilters[option]}</button>)}
+        </div>
+        {!page && (failure ? <LoadError /> : <p role="status">กำลังโหลดบัญชี…</p>)}
+        {page?.items.length === 0 && <p className="empty-state">ยังไม่มีบัญชีในมุมมองนี้</p>}
         {message && <p role={isError ? "alert" : "status"} className={isError ? "notice error" : "notice success"}>{message}</p>}
-        {page.items.length > 0 && (
+        {!!page?.items.length && (
           <div className="table-scroll" role="region" tabIndex={0} aria-label="ตารางบัญชีสมาชิกและพนักงาน">
             <table className="data-table">
               <thead><tr><th scope="col">อีเมลและบทบาท</th><th scope="col">สถานะ</th><th scope="col">จัดการ</th></tr></thead>
@@ -230,7 +256,7 @@ function AdminAccounts() {
             </table>
           </div>
         )}
-        {page.nextCursor && (
+        {page?.nextCursor && (
           <button type="button" className="button secondary" disabled={pending}
             onClick={() => { if (page.nextCursor) void more(page.nextCursor); }}>
             แสดงบัญชีเพิ่มเติม
