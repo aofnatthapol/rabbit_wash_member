@@ -103,8 +103,8 @@ function MembershipCard({ member }: { member: Member }) {
         {qrFailed ? "แสดง QR ไม่สำเร็จ ใช้รหัสสมาชิกได้" : "กำลังสร้าง QR Code…"}
       </p>}
       <dl className="membership-details">
-        <div><dt>รหัสสมาชิก</dt><dd className="member-code">{code}</dd></div>
-        <div><dt>แต้มสะสม</dt><dd className="membership-points"><strong>{number.format(member.points)}</strong> แต้ม</dd></div>
+        <div className="membership-code-panel"><dt>รหัสสมาชิก</dt><dd className="member-code">{code}</dd></div>
+        <div className="membership-balance"><dt>แต้มสะสม</dt><dd className="membership-points"><strong>{number.format(member.points)}</strong> <span>แต้ม</span></dd></div>
       </dl>
     </div>
     <dialog ref={dialog} className="card reward-dialog member-scan-dialog" aria-labelledby="member-scan-heading">
@@ -165,13 +165,13 @@ function RewardCard({ member, reward }: { member: Member; reward: Reward }) {
       <p className="reward-price"><strong>{number.format(reward.cost)}</strong><span>แต้ม</span></p>
     </div>
     <div className="reward-progress">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <div className="reward-progress-label">
         <label htmlFor={progressId}>{redeemable ? `แลกได้ ${number.format(redeemable)} ครั้ง` : `อีก ${number.format(reward.cost - progress)} แต้มจึงจะแลกได้`}</label>
         <strong>{number.format(progress)} / {number.format(reward.cost)} แต้ม</strong>
       </div>
       <progress id={progressId} max={reward.cost} value={progress} />
     </div>
-    <button className="button wide reward-action" type="button" aria-haspopup="dialog" disabled={redeemable === 0}
+    <button className="button wide reward-action" type="button" aria-haspopup={redeemable ? "dialog" : undefined} disabled={redeemable === 0}
       onClick={() => dialog.current?.showModal()}>
       {redeemable ? <>แลกที่ร้าน <ArrowRight size={17} aria-hidden="true" /></> :
         <><LockKeyhole size={16} aria-hidden="true" />แต้มยังไม่ถึงเกณฑ์แลก</>}

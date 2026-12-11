@@ -6,24 +6,6 @@
     gap: clamp(.85rem, 2vw, 1.4rem);
   }
 
-  .member-home .membership-card {
-    background: linear-gradient(125deg, var(--color-paper), var(--color-cream) 52%, var(--color-mint));
-    box-shadow: 0 2px 5px color-mix(in srgb, var(--color-forest-dark) 8%, transparent),
-      0 16px 36px color-mix(in srgb, var(--color-forest-dark) 12%, transparent);
-  }
-
-  .member-home .membership-card::after {
-    mask-image: linear-gradient(to right, transparent 4%, black 60%);
-  }
-
-  .member-home .membership-qr {
-    box-shadow: 0 2px 5px color-mix(in srgb, var(--color-ink) 8%, transparent);
-  }
-
-  .member-home .membership-qr:hover {
-    box-shadow: 0 0 0 2px var(--color-mint);
-  }
-
   .member-home .membership-instructions {
     margin-block-start: .8rem;
     text-wrap: balance;
@@ -36,6 +18,11 @@
     justify-content: space-between;
     gap: .4rem .8rem;
     min-block-size: 2rem;
+  }
+
+  .card.member-ledger {
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-wanderlust-green) 16%, transparent);
   }
 
   .member-ledger-heading h2 {
@@ -84,8 +71,8 @@
     grid-template-areas: "icon title delta" "icon date delta" ". balance balance";
     align-items: start;
     column-gap: .65rem;
-    padding-block: .8rem;
-    border-block-end: 1px solid var(--color-line);
+    padding-block: .9rem;
+    border-block-end: 1px solid color-mix(in srgb, var(--color-line) 67%, transparent);
   }
 
   .member-ledger-entry:last-child {
@@ -96,6 +83,7 @@
   .member-ledger-entry > .delta { grid-area: delta; align-self: center; }
   .member-ledger-entry > .member-ledger-label {
     grid-area: title;
+    font-weight: 600;
     line-height: 1.4;
     overflow-wrap: anywhere;
   }

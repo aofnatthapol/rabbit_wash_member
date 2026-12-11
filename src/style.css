@@ -183,8 +183,13 @@
   .portal-navigation a[aria-current="page"] { @apply bg-mint text-ink; }
   .portal-form-page { @apply min-w-0 w-full max-w-2xl; }
   .settings-menu { @apply list-none p-0; }
-  .settings-menu > li + li { @apply border-t border-line; }
-  .settings-option { @apply flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left font-semibold text-forest no-underline; }
+  .settings-menu > li + li::before {
+    content: "";
+    display: block;
+    margin-inline: 1rem;
+    border-block-start: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
+  }
+  .settings-option { @apply flex min-h-14 w-full items-center gap-3.5 px-4 py-3.5 text-left font-semibold text-forest no-underline sm:px-5; }
   .settings-menu li:first-child .settings-option { @apply rounded-t-2xl; }
   .settings-menu li:last-child .settings-option { @apply rounded-b-2xl; }
   .settings-option:hover { @apply bg-mint; }
@@ -197,35 +202,30 @@
 
   .membership-card-wrap { @apply mx-auto w-full max-w-[34rem]; container-type: inline-size; }
   .membership-card {
-    @apply relative isolate grid overflow-hidden border border-mountain text-ink;
+    @apply relative isolate grid overflow-hidden border border-transparent text-ink;
     aspect-ratio: 85.60 / 53.98;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(min-content, 1fr) auto;
     justify-items: start;
-    gap: 1.4cqi;
+    gap: 1.65cqi;
     border-radius: 3.7cqi;
-    background: linear-gradient(135deg, var(--color-paper), var(--color-cream) 54%, var(--color-mint));
-    box-shadow: 0 12px 30px color-mix(in srgb, var(--color-forest-dark) 14%, transparent);
-    padding: 3.35cqi 5.5cqi;
+    background:
+      linear-gradient(125deg, var(--color-paper), var(--color-cream) 53%, var(--color-mint)) padding-box,
+      linear-gradient(125deg, var(--color-mountain), var(--color-paper) 24%, var(--color-bear) 48%,
+        var(--color-mountain) 72%, var(--color-paper) 91%, var(--color-bear)) border-box;
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--color-forest-dark) 7%, transparent),
+      0 16px 36px color-mix(in srgb, var(--color-forest-dark) 12%, transparent);
+    padding: 3.4cqi 5.5cqi;
   }
   .membership-card::after {
     content: "";
     position: absolute;
-    inset: 0 0 0 37%;
-    z-index: -2;
+    inset: 0 0 0 17%;
+    z-index: -1;
     background: url("/member-woodland-watercolor.jpg") right bottom / cover no-repeat;
     filter: saturate(.69);
     opacity: .66;
-    mask-image: linear-gradient(to right, transparent, black 49%);
-  }
-  .membership-card::before {
-    content: "";
-    position: absolute;
-    inset: 1.5cqi;
-    z-index: -1;
-    border: 1px solid color-mix(in srgb, var(--color-paper) 74%, transparent);
-    border-radius: 2.65cqi;
-    pointer-events: none;
+    mask-image: linear-gradient(to right, transparent 10%, rgb(0 0 0 / 28%) 35%, black 67%);
   }
   .membership-wordmark { @apply flex min-w-0 items-center; gap: 1.25cqi; }
   .membership-wordmark img { @apply shrink-0; inline-size: 10.5cqi; block-size: auto; }
@@ -235,38 +235,49 @@
     line-height: 1.15;
     letter-spacing: -.015em;
   }
-  .membership-details { @apply grid min-w-0; gap: 1.65cqi; max-inline-size: 57cqi; }
+  .membership-details {
+    @apply grid w-full min-w-0 items-end;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3.5cqi;
+  }
   .membership-details dt {
     @apply text-forest-dark;
     font-size: clamp(.71rem, 2.75cqi, .94rem);
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.25;
   }
   .membership-details dd { @apply m-0; }
-  .membership-details .member-code { font-size: clamp(.875rem, 4.1cqi, 1.4rem); line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: .055em; }
-  .membership-points { @apply wrap-anywhere font-semibold text-forest-dark; font-size: clamp(.75rem, 2.9cqi, 1rem); line-height: 1.15; }
+  .membership-details .member-code { font-size: clamp(.82rem, 3.85cqi, 1.4rem); line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: .055em; }
+  .membership-code-panel, .membership-qr {
+    border: 1px solid color-mix(in srgb, var(--color-mountain) 55%, var(--color-paper));
+    background: color-mix(in srgb, var(--color-paper) 67%, transparent);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white 70%, transparent),
+      0 3px 12px color-mix(in srgb, var(--color-forest-dark) 7%, transparent);
+  }
+  .membership-code-panel { @apply max-w-full justify-self-start rounded-lg; padding: .75cqi 1.65cqi; }
+  .membership-balance { @apply min-w-0 justify-self-end text-right; }
+  .membership-points { @apply flex flex-wrap items-baseline justify-end gap-x-1 wrap-anywhere font-semibold text-forest-dark; font-size: clamp(.75rem, 2.9cqi, 1rem); line-height: 1.15; }
   .membership-points strong {
     @apply tabular-nums text-ink;
-    font-size: clamp(1.7rem, 8.7cqi, 3rem);
-    font-weight: 600;
-    line-height: .95;
+    font-size: clamp(1.8rem, 9.5cqi, 3.45rem);
+    font-weight: 700;
+    line-height: 1;
     font-variant-numeric: lining-nums tabular-nums;
     letter-spacing: -.025em;
   }
-  .membership-qr, .membership-qr-status { @apply self-center; }
-  .membership-qr { @apply block rounded-lg border border-bear bg-white; cursor: pointer; }
+  .membership-qr, .membership-qr-status { @apply self-end; }
+  .membership-qr { @apply block rounded-lg; padding: clamp(.18rem, 1cqi, .36rem); cursor: pointer; }
   .membership-qr:hover { @apply border-wanderlust-green; }
   .membership-qr:focus-visible { outline-offset: 2px; }
-  .membership-qr img { @apply block aspect-square h-auto rounded-[inherit]; inline-size: clamp(3.15rem, 18.5cqi, 5.75rem); }
+  .membership-qr img { @apply block aspect-square h-auto rounded-sm bg-white; inline-size: clamp(3rem, 17.5cqi, 5.75rem); }
   .membership-qr-status, .membership-instructions { @apply text-xs font-medium text-forest-dark sm:text-sm; }
   .membership-qr-status { @apply rounded-lg bg-paper p-1.5 text-center; }
   .membership-instructions { @apply mt-3 text-center; }
   @container (max-width: 20rem) {
-    .membership-card { padding-block: 3cqi; gap: 1cqi; }
+    .membership-card { padding-block: 3cqi; gap: 1.2cqi; }
     .membership-wordmark img { inline-size: 9.5cqi; }
-    .membership-details { gap: 1.2cqi; }
-    .membership-points strong { font-size: 1.7rem; }
-    .membership-qr img { inline-size: max(3rem, 18cqi); }
+    .membership-details { gap: 3cqi; }
   }
   .member-scan-dialog { @apply text-center; }
   .member-scan-dialog img { @apply mx-auto my-2 max-w-full; height: auto; }
@@ -291,21 +302,32 @@
   .reward-balance strong { @apply font-semibold tabular-nums; font-size: clamp(2.45rem, 8vw, 3.65rem); line-height: 1.1; letter-spacing: -.045em; }
   .reward-balance small { @apply mt-2 block text-sm text-forest-dark; }
   .reward-grid { @apply grid gap-4; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
-  .reward-card { @apply flex flex-col gap-4; }
+  .reward-card { @apply flex flex-col gap-5; padding: clamp(1.1rem, 3vw, 1.5rem); }
   .reward-heading { @apply grid items-start gap-3; grid-template-columns: auto minmax(0, 1fr) auto; }
-  .reward-heading h2 { @apply mb-0 wrap-anywhere; }
-  .reward-heading p { @apply text-sm text-muted; }
+  .reward-heading h2 { @apply mb-0 wrap-anywhere leading-snug; }
+  .reward-heading p { @apply mt-1 text-sm leading-relaxed text-muted; }
   .reward-icon { @apply grid size-10 place-items-center rounded-xl bg-mint text-forest-dark sm:size-12; }
-  .reward-price { @apply flex flex-col rounded-xl bg-canvas px-2.5 py-1.5 text-center sm:px-3; }
+  .reward-heading .reward-price { @apply mt-0 flex flex-col rounded-xl bg-canvas px-2.5 py-1.5 text-center sm:px-3; }
   .reward-price strong { @apply text-xl leading-tight font-bold tabular-nums text-ink; }
   .reward-price span { @apply text-xs font-semibold text-forest; }
-  .reward-progress { @apply mt-auto border-t border-line pt-3 text-sm text-forest-dark; }
-  .reward-progress progress { @apply mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-cream; appearance: none; }
-  .reward-progress progress::-webkit-progress-bar { @apply rounded-full; background: transparent; }
-  .reward-progress progress::-webkit-progress-value { @apply rounded-full bg-forest; }
-  .reward-progress progress::-moz-progress-bar { @apply rounded-full bg-forest; }
+  .reward-progress { @apply mt-auto border-t border-line/60 pt-3.5 text-sm; }
+  .reward-progress-label { @apply flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-muted; }
+  .reward-progress-label strong { @apply font-semibold tabular-nums text-forest-dark; }
+  .reward-progress progress {
+    --reward-progress-fill: linear-gradient(90deg, color-mix(in srgb, var(--color-wanderlust-green) 86%, var(--color-forest)),
+      color-mix(in srgb, var(--color-wanderlust-green) 46%, var(--color-forest)));
+    @apply mt-2.5 block h-2 w-full overflow-hidden rounded-full bg-mint;
+    appearance: none;
+  }
+  .reward-progress progress::-webkit-progress-bar { border-radius: 999px; background: transparent; }
+  .reward-progress progress::-webkit-progress-value { border-radius: 999px; background: var(--reward-progress-fill); }
+  .reward-progress progress::-moz-progress-bar { border-radius: 999px; background: var(--reward-progress-fill); }
 
-  .reward-action:disabled { @apply border-line bg-canvas text-muted; }
+  .reward-action { @apply gap-2; }
+  .reward-action:disabled {
+    @apply rounded-full border-wanderlust-green/50 bg-transparent font-semibold;
+    color: color-mix(in srgb, var(--color-muted) 88%, var(--color-deep-ocean));
+  }
   .reward-management { @apply grid max-w-3xl gap-4; }
   .management-heading { @apply mb-3 flex flex-wrap items-center justify-between gap-2; }
   .management-heading h2 { @apply mb-0; }
