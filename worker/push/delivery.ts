@@ -57,6 +57,7 @@ export async function deliverShopPush(env: Env) {
         ...payload, body: Uint8Array.from(payload.body), redirect: "manual", signal: AbortSignal.timeout(8000),
       });
       status = response.status;
+      console.log({ event: "shop_push_provider_response", jobId: id, topic, status });
       const header = response.headers.get("retry-after");
       if (header) retryAfter = /^\d+$/.test(header) ? Number(header) : Math.ceil(Date.parse(header) / 1000) - now;
       await response.body?.cancel().catch(() => {});
