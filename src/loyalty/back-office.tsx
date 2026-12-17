@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { ArrowDownUp, ArrowLeft, ArrowRight, ArrowUpRight, BadgePlus, ClipboardList, Clock3, Copy, Gift, Link2, QrCode, Search, UserRoundCheck, UsersRound, WashingMachine, Wind } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, Clock3, Copy, Gift, Link2, QrCode, Search, UserRoundCheck, UsersRound, WashingMachine, Wind, type LucideIcon } from "lucide-react";
+import type { StaffPermissions } from "../../shared/account";
+import type { ShopOverview } from "../../shared/appointments";
 import { memberCodeSchema, pointKinds, pointRequest, type PointEntry, type PointRequest, type Reward } from "../../shared/points";
 import { ApiError, json, request, requestWithStatus } from "../api";
-import { shopAwardPath, shopLoginPath, type DashboardPage } from "../portal-routes";
+import { claimReviewPath, shopAwardPath, shopLoginPath, staffManagementPath, type DashboardPage } from "../portal-routes";
+import { PageHeader } from "../ui/page-header";
+import { ServicePicker } from "../ui/service-picker";
+import { Appointments, jobsPath } from "../appointments";
+import { MemberQrScanner } from "./member-qr-scanner";
 import { PasswordChange } from "./member";
 import { RewardManagement } from "./reward-management";
 import { ShopNotificationSettings } from "./shop-notification-settings";
 
 type Member = { id: string; memberCode: string; points: number; active: number };
 type Page<Row, Cursor = string> = { items: Row[]; nextCursor: Cursor | null };
-type Dashboard = { members: number; activeMembers: number; contact: string };
-type LoyaltyPage = "members" | "history" | "rewards";
+type LoyaltyPage = "members" | "history" | "rewards" | "directory";
 type Draft = PointRequest extends infer R ? R extends PointRequest ? Omit<R, "key"> : never : never;
 
 const labels = { earn: "รับแต้ม", redeem: "แลกรางวัล", adjust: "ปรับแต้ม", reverse: "กลับรายการ" };
@@ -34,92 +39,138 @@ function errorMessage(error: unknown) {
   return "ระบบขัดข้องชั่วคราว กรุณาลองอีกครั้ง";
 }
 
-export function BackOffice({ admin, area, accounts, openAwardMethods }: {
-  admin: boolean; area: Exclude<DashboardPage, "settings">; accounts: ReactNode; openAwardMethods: () => void;
+export function BackOffice({ admin, name, permissions, area, accounts, openAwardMethods }: {
+  admin: boolean; name: string; permissions: StaffPermissions; area: Exclude<DashboardPage, "settings" | "point-claims" | "claim-machines">;
+  accounts: ReactNode; openAwardMethods: () => void;
 }) {
+  if (area === "staff-management") return <StaffManagement accounts={accounts} />;
+  if (area === "jobs") return <Appointments admin={admin} />;
+  if (area === "share") return <CustomerLink />;
   if (area === "account") return <DashboardAccounts admin={admin} accounts={accounts} />;
   if (area === "password") return <div className="portal-form-page"><PasswordChange shop /></div>;
-  if (area === "overview" || area === "shop-contact") return <DashboardSummary page={area} admin={admin} openAwardMethods={openAwardMethods} />;
+  if (area === "overview") return <DashboardOverview admin={admin} name={name} />;
+  if (area === "shop-contact") return <DashboardContact admin={admin} />;
   if (area === "notifications") return admin ? <ShopNotificationSettings /> :
     <p className="notice error" role="alert">หน้านี้สำหรับเจ้าของร้าน</p>;
   if (area === "manage-rewards") return admin ? <RewardManagement /> :
     <p className="notice error" role="alert">หน้านี้สำหรับเจ้าของร้าน</p>;
-  return <LoyaltyWorkspace admin={admin} page={area} openAwardMethods={openAwardMethods} />;
+  return <LoyaltyWorkspace admin={admin} permissions={permissions} page={area} openAwardMethods={openAwardMethods} />;
 }
 
-function DashboardSummary({ page, admin, openAwardMethods }: {
-  page: "overview" | "shop-contact"; admin: boolean; openAwardMethods: () => void;
+function DashboardOverview({ admin, name }: { admin: boolean; name: string }) {
+  const [dashboard, setDashboard] = useState<ShopOverview>();
+  const [summaryError, setSummaryError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<ShopOverview>("/api/shop/overview", { signal: controller.signal }).then(setDashboard)
+      .catch((error: unknown) => { if (!controller.signal.aborted) setSummaryError(errorMessage(error)); });
+    return () => controller.abort();
+  }, [attempt]);
+  return <div className="dashboard-overview">
+    {!admin && <PageHeader title="หน้าหลักพนักงาน" description={name} />}
+    {summaryError ? <div className="card"><p className="notice error" role="alert">{summaryError}</p>
+      <button className="button secondary" type="button" onClick={() => { setSummaryError(""); setAttempt((value) => value + 1); }}>ลองอีกครั้ง</button>
+    </div> : !dashboard ? <p className="card" role="status">กำลังโหลดภาพรวม…</p> : <>
+      <OverviewTile primary icon={CalendarDays} href={jobsPath + "?view=today"} label="นัดที่เหลือวันนี้"
+        value={dashboard.today} unit="นัด" detail={new Intl.DateTimeFormat("th-TH", {
+          dateStyle: "full", timeZone: "Asia/Bangkok",
+        }).format(new Date(dashboard.asOf))} />
+      <section className="dashboard-queue" aria-labelledby="dashboard-queue-title">
+        <h2 id="dashboard-queue-title">ติดตามงาน</h2>
+        <div className="dashboard-tiles">
+          <OverviewTile icon={Clock3} href={jobsPath + "?view=overdue"} label="เลยเวลานัด"
+            value={dashboard.overdue} unit="นัด" attention={dashboard.overdue > 0} />
+          {dashboard.pendingClaims !== null && <OverviewTile icon={ClipboardList} href={claimReviewPath} label="ขอแต้มรอตรวจ"
+            value={dashboard.pendingClaims} unit="คำขอ" />}
+          {dashboard.unassigned !== null && <OverviewTile icon={UsersRound} href={jobsPath + "?view=unassigned"} label="ยังไม่มอบหมาย"
+            value={dashboard.unassigned} unit="งาน" />}
+          {dashboard.activeMembers !== null && <OverviewTile icon={UserRoundCheck} href="/dashboard/directory?view=active" label="สมาชิกที่ใช้งาน"
+            value={dashboard.activeMembers} unit="คน" detail={dashboard.members === null ? undefined : `จากทั้งหมด ${number.format(dashboard.members)} คน`} />}
+        </div>
+      </section>
+    </>}
+  </div>;
+}
+
+function OverviewTile({ icon: Icon, href, label, value, unit, detail, primary = false, attention = false }: {
+  icon: LucideIcon; href: string; label: string; value: number; unit: string; detail?: string; primary?: boolean; attention?: boolean;
 }) {
-  const [dashboard, setDashboard] = useState<Dashboard>();
+  const Heading = primary ? "h2" : "h3";
+  return <a className={`dashboard-tile${primary ? " dashboard-tile-primary" : ""}${attention ? " dashboard-tile-attention" : ""}`} href={href}>
+    <span className="app-icon"><Icon size={21} aria-hidden="true" /></span>
+    <div className="dashboard-tile-title"><Heading>{label}</Heading>{detail && <small>{detail}</small>}</div>
+    <span className="dashboard-tile-value"><strong>{number.format(value)}</strong> <span>{unit}</span></span>
+    <ArrowUpRight className="dashboard-tile-arrow" size={18} aria-hidden="true" />
+  </a>;
+}
+
+function DashboardContact({ admin }: { admin: boolean }) {
+  const [dashboard, setDashboard] = useState<{ contact: string }>();
   const [summaryError, setSummaryError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    void request<Dashboard>("/api/staff/dashboard", { signal: controller.signal }).then(setDashboard)
+    void request<{ contact: string }>("/api/staff/dashboard", { signal: controller.signal }).then(setDashboard)
       .catch((error: unknown) => { if (!controller.signal.aborted) setSummaryError(errorMessage(error)); });
     return () => controller.abort();
   }, []);
   const summaryState = <p className={summaryError ? "notice error" : "text-sm text-muted"} role={summaryError ? "alert" : "status"}>
     {summaryError || "กำลังโหลดข้อมูลร้าน…"}
   </p>;
-  if (page === "shop-contact") return <div className="portal-form-page">
+  return <div className="portal-form-page">
     {!dashboard ? summaryState : admin ? <AdminSetup mode="shop" contact={dashboard.contact}
       onSaved={(contact) => setDashboard((current) => current && ({ ...current, contact: contact ?? current.contact }))} />
       : <section className="card"><h2>ช่องทางติดต่อร้าน</h2><p className="shop-contact">{dashboard.contact || "ติดต่อพนักงานที่หน้าร้าน"}</p></section>}
   </div>;
-
-  return (
-    <div className="dashboard-home">
-      {dashboard ? <div className="dashboard-metrics">
-        <section className="card staff-metric">
-          <span className="app-icon"><UsersRound size={22} aria-hidden="true" /></span>
-          <h2>สมาชิกทั้งหมด</h2>
-          <p className="metric-value"><strong>{dashboard.members.toLocaleString("th-TH")}</strong> คน</p>
-        </section>
-        <section className="card staff-metric">
-          <span className="app-icon"><UserRoundCheck size={22} aria-hidden="true" /></span>
-          <h2>สมาชิกที่ใช้งานอยู่</h2>
-          <p className="metric-value"><strong>{dashboard.activeMembers.toLocaleString("th-TH")}</strong> คน</p>
-        </section>
-      </div> : summaryState}
-      <section className="card dashboard-actions" aria-labelledby="dashboard-actions-heading">
-        <h2 id="dashboard-actions-heading">งานหน้าร้าน</h2>
-        <div className="dashboard-shortcuts">
-          <button className="dashboard-primary-task" type="button" aria-haspopup="dialog" onClick={openAwardMethods}>
-            <span className="app-icon"><BadgePlus size={19} aria-hidden="true" /></span>ค้นหาสมาชิกและให้แต้ม<ArrowRight size={17} aria-hidden="true" />
-          </button>
-          <a href="/dashboard/rewards"><span className="app-icon"><Gift size={19} aria-hidden="true" /></span>แลกรางวัล<ArrowRight size={17} aria-hidden="true" /></a>
-          <a href="/dashboard/history"><span className="app-icon"><Clock3 size={19} aria-hidden="true" /></span>ดูประวัติแต้ม<ArrowRight size={17} aria-hidden="true" /></a>
-        </div>
-      </section>
-      <CustomerLink />
-    </div>
-  );
 }
 
 function DashboardAccounts({ admin, accounts }: { admin: boolean; accounts: ReactNode }) {
-  const [accountsVersion, setAccountsVersion] = useState(0);
-  const [addingStaff, setAddingStaff] = useState(false);
   if (!admin) return <section className="card portal-form-page">
     <h2>บัญชีพนักงาน</h2>
     <a href="/dashboard/settings/password">จัดการรหัสผ่านบัญชีของฉัน</a>
   </section>;
   return <div className="admin-stack shop-accounts">
-    <div className="shop-accounts-toolbar">
-      <button className="button" type="button" aria-expanded={addingStaff} aria-controls="shop-add-staff"
-        onClick={() => setAddingStaff(value => !value)}>{addingStaff ? "ปิดฟอร์มเพิ่มพนักงาน" : "เพิ่มพนักงาน"}</button>
-    </div>
-    <div className="shop-accounts-roster" key={accountsVersion}>{accounts}</div>
-    <section id="shop-add-staff" hidden={!addingStaff} aria-label="เพิ่มพนักงาน">
-      {addingStaff && <AdminSetup mode="staff" onSaved={() => setAccountsVersion(value => value + 1)} />}
-    </section>
+    <div className="shop-accounts-toolbar"><a className="button secondary" href={staffManagementPath}>พนักงานและสิทธิ์</a></div>
+    <div className="shop-accounts-roster">{accounts}</div>
   </div>;
 }
 
-function LoyaltyWorkspace({ admin, page, openAwardMethods }: { admin: boolean; page: LoyaltyPage; openAwardMethods: () => void }) {
+function StaffManagement({ accounts }: { accounts: ReactNode }) {
+  const [accountsVersion, setAccountsVersion] = useState(0);
+  const [created, setCreated] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  return <div className="staff-management">
+    <PageHeader title="พนักงานและสิทธิ์" description="ตั้งสิทธิ์ให้แต้มและแลกรางวัลรายคน"
+      back={{ href: "/dashboard/settings", label: "กลับไปตั้งค่า" }}
+      action={<button className="button" type="button" aria-haspopup="dialog" onClick={() => {
+        setCreated(false);
+        dialog.current?.showModal();
+      }}>เพิ่มพนักงาน</button>} />
+    {created && <p className="notice success" role="status">สร้างบัญชีพนักงานแล้ว ตั้งสิทธิ์ได้จากรายชื่อด้านล่าง</p>}
+    <div key={accountsVersion}>{accounts}</div>
+    <dialog ref={dialog} className="app-dialog" aria-labelledby="create-staff-title">
+      <div className="app-dialog-header">
+        <h2 id="create-staff-title">เพิ่มพนักงาน</h2>
+        <button className="button secondary" type="button" onClick={() => dialog.current?.close()}>ปิด</button>
+      </div>
+      <AdminSetup mode="staff" onSaved={() => {
+        dialog.current?.close();
+        setCreated(true);
+        setAccountsVersion(value => value + 1);
+      }} />
+    </dialog>
+  </div>;
+}
+
+function LoyaltyWorkspace({ admin, permissions, page, openAwardMethods }: {
+  admin: boolean; permissions: StaffPermissions; page: LoyaltyPage; openAwardMethods: () => void;
+}) {
   const [selected, setSelected] = useState(() => memberCodeSchema.safeParse(new URLSearchParams(location.search).get("member")).data ?? "");
   const [rewardId, setRewardId] = useState("");
   const manual = page === "members" && new URLSearchParams(location.search).get("method") === "manual";
   const searchInput = useRef<HTMLInputElement>(null);
+  const scanner = useRef<HTMLDialogElement>(null);
+  const [scanning, setScanning] = useState(false);
   const restoreFocus = useRef(false);
   useEffect(() => {
     if (!selected && restoreFocus.current) {
@@ -140,7 +191,7 @@ function LoyaltyWorkspace({ admin, page, openAwardMethods }: { admin: boolean; p
   }, []);
 
   const directory = <Directory mode={page} selected={selected} onSelect={changeMember} searchInput={searchInput} />;
-  const record = selected && <MemberPoints key={selected} code={selected} admin={admin} page={page}
+  const record = selected && <MemberPoints key={selected} code={selected} admin={admin} permissions={permissions} page={page}
     rewardId={rewardId} onRewardChange={setRewardId} onBack={() => {
       if (page === "members" && !manual) openAwardMethods();
       else restoreFocus.current = true;
@@ -153,6 +204,19 @@ function LoyaltyWorkspace({ admin, page, openAwardMethods }: { admin: boolean; p
       <h2 className="app-section-title"><Clock3 size={20} aria-hidden="true" />ประวัติรายการแต้ม</h2>
       <p>ค้นหาสมาชิกด้านบนเพื่อดูรายการรับแต้ม แลกรางวัล และปรับแต้ม</p>
     </section>}
+  </div>;
+
+  if (page === "directory") return <div className="admin-stack">
+    <div><button className="button secondary" type="button" aria-haspopup="dialog" onClick={() => {
+      setScanning(true);
+      scanner.current?.showModal();
+    }}><QrCode size={18} aria-hidden="true" />สแกนบัตรสมาชิก</button></div>
+    <dialog className="app-dialog" ref={scanner} onClose={() => setScanning(false)} aria-labelledby="directory-scan-title">
+      <div className="app-dialog-header"><h2 id="directory-scan-title">สแกนบัตรสมาชิก</h2>
+        <button className="button secondary" type="button" onClick={() => scanner.current?.close()}>ปิด</button></div>
+      <div className="app-dialog-body">{scanning && <MemberQrScanner onScan={(code) => { scanner.current?.close(); changeMember(code); }} />}</div>
+    </dialog>
+    <div className="loyalty-layout">{directory}{record}</div>
   </div>;
 
   const selectedClass = selected ? " has-selected-member" : "";
@@ -280,15 +344,17 @@ function Directory({ selected, onSelect, mode, searchInput }: {
   const [page, setPage] = useState<Page<Member>>();
   const [failure, setFailure] = useState("");
   const [pending, setPending] = useState(false);
-  const showResults = mode === "rewards" || search.value !== "";
-  const action = mode === "members" ? "ให้แต้ม" : mode === "rewards" ? "เลือก" : "ดูประวัติ";
+  const activeOnly = mode === "directory" && new URLSearchParams(location.search).get("view") === "active";
+  const showResults = mode === "rewards" || activeOnly || search.value !== "";
+  const endpoint = "/api/staff/directory?" + (activeOnly ? "view=active&" : "");
+  const action = mode === "members" ? "ให้แต้ม" : mode === "rewards" ? "เลือก" : mode === "directory" ? "ดูสมาชิก" : "ดูประวัติ";
   useEffect(() => {
     if (!showResults) return;
     const controller = new AbortController();
-    void request<Page<Member>>("/api/staff/directory?q=" + encodeURIComponent(search.value), { signal: controller.signal })
+    void request<Page<Member>>(endpoint + "q=" + encodeURIComponent(search.value), { signal: controller.signal })
       .then(setPage).catch((error: unknown) => { if (!controller.signal.aborted) setFailure(errorMessage(error)); });
     return () => controller.abort();
-  }, [search, showResults]);
+  }, [endpoint, search, showResults]);
 
   function filter(value: string) {
     setFailure("");
@@ -301,7 +367,7 @@ function Directory({ selected, onSelect, mode, searchInput }: {
     setPending(true);
     setFailure("");
     try {
-      const next = await request<Page<Member>>("/api/staff/directory?cursor=" + encodeURIComponent(cursor));
+      const next = await request<Page<Member>>(endpoint + "cursor=" + encodeURIComponent(cursor));
       setPage((current) => current && ({ ...next, items: [...current.items, ...next.items] }));
     } catch (error) { setFailure(errorMessage(error)); }
     finally { setPending(false); }
@@ -309,12 +375,13 @@ function Directory({ selected, onSelect, mode, searchInput }: {
 
   return <section className="card staff-directory" aria-labelledby="staff-directory-title">
     <h2 id="staff-directory-title" className="app-section-title"><UsersRound size={20} aria-hidden="true" />
-      {mode === "members" ? "ค้นหาสมาชิกเพื่อให้แต้ม" : mode === "rewards" ? "เลือกสมาชิกผู้แลกรางวัล" : "ค้นหาประวัติสมาชิก"}</h2>
+      {mode === "members" ? "ค้นหาสมาชิกเพื่อให้แต้ม" : mode === "rewards" ? "เลือกสมาชิกผู้แลกรางวัล" : mode === "directory" ? "ค้นหาสมาชิก" : "ค้นหาประวัติสมาชิก"}</h2>
     <form onSubmit={(event) => { event.preventDefault(); filter(q); }}><fieldset className="search-fields" disabled={pending}>
       <label htmlFor="directory-query">{mode === "members" ? "รหัสสมาชิกหรือเบอร์โทร" : "รหัสสมาชิก เบอร์โทร หรืออีเมล"}</label>
       <input id="directory-query" ref={searchInput} type="search" autoComplete="off" value={q} onChange={(event) => setQ(event.target.value)} maxLength={254} />
       <button className="button" type="submit"><Search size={17} aria-hidden="true" />ค้นหา</button>
     </fieldset></form>
+    {activeOnly && <div className="actions directory-view"><span className="status-pill active">สมาชิกที่ใช้งาน</span><a href="/dashboard/directory">ค้นหาสมาชิกทั้งหมด</a></div>}
     {search.value && <button type="button" className="directory-reset" disabled={pending} onClick={() => {
       setQ("");
       filter("");
@@ -343,8 +410,8 @@ function Directory({ selected, onSelect, mode, searchInput }: {
   </section>;
 }
 
-function MemberPoints({ code, admin, page, rewardId, onRewardChange, onBack, backToSearch }: {
-  code: string; admin: boolean; page: LoyaltyPage; rewardId: string; onRewardChange: (id: string) => void;
+function MemberPoints({ code, admin, permissions, page, rewardId, onRewardChange, onBack, backToSearch }: {
+  code: string; admin: boolean; permissions: StaffPermissions; page: LoyaltyPage; rewardId: string; onRewardChange: (id: string) => void;
   onBack: () => void; backToSearch: boolean;
 }) {
   const path = "/api/staff/loyalty/" + code;
@@ -427,9 +494,10 @@ function MemberPoints({ code, admin, page, rewardId, onRewardChange, onBack, bac
   }
 
   const memberLinks = <nav className="member-workspace-links" aria-label="รายการของสมาชิกนี้">
-    {page !== "members" && <a href={shopAwardPath + "?member=" + encodeURIComponent(code)}>ให้แต้ม</a>}
-    {page !== "rewards" && <a href={"/dashboard/rewards?member=" + encodeURIComponent(code)}>แลกรางวัล</a>}
+    {permissions.earnPoints && page !== "members" && <a href={shopAwardPath + "?member=" + encodeURIComponent(code)}>ให้แต้ม</a>}
+    {permissions.redeemRewards && page !== "rewards" && <a href={"/dashboard/rewards?member=" + encodeURIComponent(code)}>แลกรางวัล</a>}
     {page !== "history" && <a href={"/dashboard/history?member=" + encodeURIComponent(code)}>ดูประวัติ</a>}
+    {page === "directory" && admin && <a href={jobsPath + "?new=1&member=" + encodeURIComponent(code)}>สร้างนัดหมาย</a>}
   </nav>;
   const memberHeading = <h2 className="app-section-title" ref={heading} tabIndex={-1}>
     <ArrowDownUp size={20} aria-hidden="true" />{code}
@@ -542,13 +610,7 @@ function PointForms({ member, rewards, rewardId, onRewardChange, admin, disabled
             <div><dt>ใช้แต้ม</dt><dd>{number.format(reward.cost)} แต้ม</dd></div>
             <div><dt>คงเหลือ</dt><dd>{number.format(member.points - reward.cost)} แต้ม</dd></div>
           </dl> :
-          <fieldset className="service-picker">
-            <legend>บริการที่ชำระเงิน</legend>
-            <div>
-              <label className="checkbox"><input type="checkbox" name="wash" /><WashingMachine size={19} aria-hidden="true" />ซัก +1</label>
-              <label className="checkbox"><input type="checkbox" name="dry" /><Wind size={19} aria-hidden="true" />อบ +1</label>
-            </div>
-          </fieldset>}
+          <ServicePicker mode="award" />}
         <div className="field"><label htmlFor="service-reference">เลขอ้างอิงบริการ (ถ้ามี)</label>
           <input id="service-reference" name="reference" maxLength={60} /></div>
         <div className="staff-transaction-action"><button className="button point-submit" type="submit"
@@ -583,24 +645,23 @@ function AdminSetup({ mode, contact, onSaved }: {
       if (shop) {
         const saved = await request<{ contact: string }>("/api/admin/shop", json("PATCH", data));
         onSaved(saved.contact);
+        setMessage("บันทึกช่องทางติดต่อแล้ว");
       } else {
         await request("/api/admin/staff", json("POST", data));
         form.reset();
         onSaved();
       }
-      setMessage(shop ? "บันทึกช่องทางติดต่อแล้ว" : "สร้างบัญชีพนักงานแล้ว");
     } catch (error) { setFailure(errorMessage(error)); }
     finally { setPending(false); }
   }
-  return <section className="card">
+  return <section className={shop ? "card" : "app-dialog-body"}>
     {failure && <p className="notice error" role="alert">{failure}</p>}
     {message && <p className="notice success" role="status">{message}</p>}
     {!shop ? <form onSubmit={save}><fieldset disabled={pending}>
-        <h2>สร้างบัญชีพนักงาน</h2>
         <div className="field"><label htmlFor="staff-name">ชื่อพนักงาน</label><input id="staff-name" name="name" required maxLength={80} /></div>
         <div className="field"><label htmlFor="staff-email">อีเมลพนักงาน</label><input id="staff-email" name="email" type="email" required /></div>
         <div className="field"><label htmlFor="staff-password">รหัสผ่านพนักงาน</label><input id="staff-password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} /></div>
-        <button className="button" type="submit">สร้างพนักงาน</button>
+        <button className="button wide" type="submit">{pending ? "กำลังสร้างบัญชี…" : "สร้างบัญชี"}</button>
       </fieldset></form> : <form onSubmit={save}><fieldset disabled={pending}>
         <h2>ข้อมูลร้าน</h2>
         <div className="field"><label htmlFor="shop-contact">ช่องทางติดต่อที่ให้สมาชิกเห็น</label>

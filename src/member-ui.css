@@ -1,45 +1,17 @@
 @layer components {
-  .member-home,
   .member-account-layout {
     display: grid;
     align-items: start;
-    gap: clamp(.85rem, 2vw, 1.4rem);
+    gap: var(--app-gap);
   }
 
-  .member-home .membership-instructions {
+  .membership-instructions {
     margin-block-start: .8rem;
     text-wrap: balance;
   }
 
-  .member-ledger-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .4rem .8rem;
-    min-block-size: 2rem;
-  }
-
   .card.member-ledger {
-    padding: clamp(1rem, 2.5vw, 1.5rem);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-wanderlust-green) 16%, transparent);
-  }
-
-  .member-ledger-heading h2 {
-    margin: 0;
-  }
-
-  .member-ledger-heading a {
-    display: inline-flex;
-    align-items: center;
-    gap: .35rem;
-    min-block-size: 2.75rem;
-    font-size: .875rem;
-    text-decoration-line: none;
-  }
-
-  .member-ledger-heading a:hover {
-    text-decoration-line: underline;
+    padding: var(--app-gap);
   }
 
   .member-ledger > [role="status"],
@@ -51,10 +23,6 @@
     border-style: solid;
     border-color: var(--color-line);
     background: color-mix(in srgb, var(--color-canvas) 64%, var(--color-paper));
-  }
-
-  .member-ledger-preview .app-empty {
-    padding-block: 1.35rem;
   }
 
   .member-ledger-columns {
@@ -95,9 +63,6 @@
   }
   .member-ledger-entry > time { grid-area: date; }
   .member-ledger-balance { grid-area: balance; }
-  .member-ledger-preview .member-ledger-entry {
-    grid-template-areas: "icon title delta" "icon date delta";
-  }
 
   .member-account-layout .member-profile dl {
     margin: .85rem 0 0;
@@ -145,8 +110,8 @@
       grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     }
 
-    .member-ledger:not(.member-ledger-preview) .member-ledger-columns,
-    .member-ledger:not(.member-ledger-preview) .member-ledger-entry {
+    .member-ledger-columns,
+    .member-ledger-entry {
       grid-template-columns: 2.25rem minmax(0, 1.35fr) minmax(7.5rem, 1fr) minmax(5.5rem, .7fr) minmax(4.75rem, auto);
       column-gap: .9rem;
       align-items: center;
@@ -164,12 +129,12 @@
 
     .member-ledger-columns > :first-child { grid-column: span 2; }
     .member-ledger-columns > :last-child { text-align: end; }
-    .member-ledger:not(.member-ledger-preview) .member-ledger-list { margin-block-start: 0; }
-    .member-ledger:not(.member-ledger-preview) .member-ledger-entry {
+    .member-ledger-list { margin-block-start: 0; }
+    .member-ledger-entry {
       grid-template-areas: "icon title date balance delta";
       padding-inline: .7rem;
     }
-    .member-ledger:not(.member-ledger-preview) .member-ledger-entry > .delta { justify-self: end; }
+    .member-ledger-entry > .delta { justify-self: end; }
     .member-ledger-balance-label {
       position: absolute;
       inline-size: 1px;
@@ -181,11 +146,6 @@
   }
 
   @media (min-width: 53rem) {
-    .member-home {
-      grid-template-columns: minmax(0, 1.46fr) minmax(0, 1fr);
-    }
-    .member-home .membership-card-wrap { max-inline-size: 44rem; margin-inline: 0; }
-
     .member-rewards {
       grid-template-columns: minmax(14rem, .84fr) minmax(0, 1.7fr);
       grid-template-rows: auto 1fr;

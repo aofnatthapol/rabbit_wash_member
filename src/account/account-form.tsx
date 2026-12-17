@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, Phone } from "lucide-react";
 import { z } from "zod";
-import { loginSchema, registrationSchema, type AccountRole } from "../../shared/account";
+import { loginSchema, registrationSchema, type AccountRole, type StaffPermissions } from "../../shared/account";
 import { ShopContact, useAccountEmailStatus } from "./account-email";
 import { InstallApp } from "./install-app";
 import { ApiError, json, request } from "../api";
+import { PageHeader } from "../ui/page-header";
 
 export function accountPath(role: AccountRole) {
   return role === "member" ? "/member" : "/dashboard";
 }
 
-export type Session = { user: { id: string; role: AccountRole; emailVerified: boolean } };
+export type Session = { user: { id: string; name: string; role: AccountRole; emailVerified: boolean; permissions: StaffPermissions } };
 
 type Field = "email" | "phone" | "password" | "confirmPassword" | "acceptTerms";
 
@@ -99,11 +100,9 @@ export function AccountForm({ mode }: { mode: "shop" | "customer" | "signup" }) 
         <a className="contact-jump" href="#shop-contact"><Phone size={16} aria-hidden="true" />ติดต่อร้าน</a>
       </div>
       <section className="form-panel" aria-labelledby="account-heading">
-        <div className="auth-heading">
-          <h1 id="account-heading">{shop ? "เข้าสู่ระบบร้าน" : signup ? "สมัครสมาชิก" : "เข้าสู่ระบบสมาชิก"}</h1>
-          <p>{shop ? "สำหรับเจ้าของร้านและพนักงาน Rabbit Wash" : signup
-            ? "สะสมแต้มจากการซักและอบ เพื่อแลกซักฟรี" : "ดูแต้มสะสม รางวัล และประวัติการใช้บริการ"}</p>
-        </div>
+        <PageHeader id="account-heading" title={shop ? "เข้าสู่ระบบร้าน" : signup ? "สมัครสมาชิก" : "เข้าสู่ระบบสมาชิก"}
+          description={shop ? "สำหรับเจ้าของร้านและพนักงาน Rabbit Wash" : signup
+            ? "สะสมแต้มจากการซักและอบ เพื่อแลกซักฟรี" : "ดูแต้มสะสม รางวัล และประวัติการใช้บริการ"} />
         {justRegistered && <p role="status" className="notice success">สมัครสมาชิกสำเร็จแล้ว กรุณาเข้าสู่ระบบ{emailEnabled && " และตรวจอีเมลเพื่อยืนยันบัญชี"}</p>}
         {passwordChanged && <p role="status" className="notice success">เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่</p>}
         {signInRequired && <p role="status" className="notice">

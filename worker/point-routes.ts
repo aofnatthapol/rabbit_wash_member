@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { emailSchema, passwordSchema, phoneSchema } from "../shared/account";
+import { emailSchema, passwordSchema, phoneSchema, staffPermissionColumns } from "../shared/account";
 import { defaultRewardId, memberCodeSchema, pointKinds, pointRequest, rewardCreate, rewardUpdate, type ManagedReward, type MemberNotifications, type PointEntry, type PointNotification, type PointRequest, type Reward } from "../shared/points";
 import { requireRole, type AccountContext } from "./accounts/account-routes";
 import { createStaff } from "./accounts/staff";
@@ -114,12 +114,14 @@ router.get("/staff/directory", staff, async (c) => {
   const code = memberCodeSchema.safeParse(q);
   const email = emailSchema.safeParse(q);
   const phone = phoneSchema.safeParse(q);
+  const active = c.req.query("view") === "active";
   const select = `SELECT m.user_id AS id, m.member_code AS memberCode, m.points, u.active
     FROM members m JOIN users u ON u.id = m.user_id`;
+  const activeFilter = active ? " AND u.active = 1" : "";
   const query = q
-    ? c.env.DB.prepare(select + " WHERE m.member_code = ? OR u.email = ? OR u.phone = ?")
+    ? c.env.DB.prepare(select + " WHERE (m.member_code = ? OR u.email = ? OR u.phone = ?)" + activeFilter)
       .bind(code.data ?? null, email.data ?? null, phone.data ?? null)
-    : c.env.DB.prepare(select + " WHERE m.user_id > ? ORDER BY m.user_id LIMIT ?").bind(cursor, STEP + 1);
+    : c.env.DB.prepare(select + " WHERE m.user_id > ?" + activeFilter + " ORDER BY m.user_id LIMIT ?").bind(cursor, STEP + 1);
   const { results } = await query.all<{ id: string; memberCode: string; points: number; active: number }>();
   const items = results.slice(0, STEP);
   return c.json({ items, nextCursor: results.length > STEP ? items.at(-1)?.id : null });
@@ -166,12 +168,14 @@ router.post("/staff/loyalty/:code/transactions", staff, async (c) => {
   const input = parsed.data;
   const redeem = input.kind === "redeem" ? input : undefined;
   const restricted = input.kind === "adjust" || input.kind === "reverse";
-  if (restricted && !await c.env.DB.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND active = 1")
-    .bind(c.var.userId).first()) return c.json({ error: "forbidden" }, 403);
+  const pointSession = restricted ? liveSession : `${liveSession} AND (u.role = 'admin' OR u.${
+    staffPermissionColumns[input.kind === "earn" ? "earnPoints" : "redeemRewards"]} = 1)`;
+  const now = new Date().toISOString();
+  const actorSession = [c.var.userId, c.var.sessionId, now, Number(restricted)] as const;
+  if (!await c.env.DB.prepare(pointSession).bind(...actorSession).first()) return c.json({ error: "forbidden" }, 403);
 
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([c.var.userId, code.data, input])));
   const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
-  const now = new Date().toISOString();
   const lines = operationLines(input);
   let inserted = false;
   try {
@@ -194,7 +198,7 @@ router.post("/staff/loyalty/:code/transactions", staff, async (c) => {
       FROM candidate
       WHERE points + delta BETWEEN 0 AND ? AND delta <> 0
         AND (? IS NULL OR points = ?) AND (? = 0 OR original IS NOT NULL)
-        AND EXISTS (${liveSession})
+        AND EXISTS (${pointSession})
         AND NOT EXISTS (SELECT 1 FROM point_transactions WHERE request_key = ? AND (line = ? OR request_hash <> ?))
         AND (? = 1 OR EXISTS (SELECT 1 FROM point_transactions WHERE request_key = ? AND line = 1 AND request_hash = ?))
       RETURNING id
@@ -206,18 +210,21 @@ router.post("/staff/loyalty/:code/transactions", staff, async (c) => {
       c.var.userId, input.key, hash, index + 1, input.kind, "serviceRef" in input ? input.serviceRef ?? null : null,
       "reason" in input ? input.reason : null, now, Number.MAX_SAFE_INTEGER - (lines.length - index - 1),
       input.kind === "redeem" ? input.expectedBalance : null, input.kind === "redeem" ? input.expectedBalance : null,
-      Number(input.kind === "reverse"), c.var.userId, c.var.sessionId, now, Number(restricted), input.key, index + 1, hash,
+      Number(input.kind === "reverse"), ...actorSession, input.key, index + 1, hash,
       index + 1, input.key, hash,
     )));
     inserted = results.some((result) => result.results.length > 0);
   } catch (error) {
-    if (error instanceof Error && /UNIQUE constraint failed: point_transactions\.service_ref/.test(error.message)) {
+    if (error instanceof Error && /claim_payment_already_awarded|UNIQUE constraint failed: point_transactions\.service_ref/.test(error.message)) {
       return c.json({ error: "duplicate_service" }, 409);
     }
     if (error instanceof Error && /UNIQUE constraint failed: point_transactions\.reverses_id/.test(error.message)) {
       return c.json({ error: "already_reversed" }, 409);
     }
     throw error;
+  }
+  if (!inserted && !await c.env.DB.prepare(pointSession).bind(...actorSession).first()) {
+    return c.json({ error: "forbidden" }, 403);
   }
   const { results } = await c.env.DB.prepare(`
     SELECT id, request_hash AS hash, balance_after AS balanceAfter

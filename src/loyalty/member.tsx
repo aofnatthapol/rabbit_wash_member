@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { ArrowRight, ChevronDown, CircleHelp, Clock3, Gift, LockKeyhole, Plus, Store, UserRound } from "lucide-react";
 import { z } from "zod";
 import { passwordChangeSchema } from "../../shared/account";
 import type { PointEntry, Reward } from "../../shared/points";
 import { ApiError, json, request } from "../api";
 import { useAccountEmailStatus } from "../account/account-email";
-import { shopLoginPath, type MemberPage } from "../portal-routes";
+import { claimHistoryPath, shopLoginPath, type MemberPage } from "../portal-routes";
+import { ClaimForm, ClaimHistory } from "../point-claims";
 
 type Member = { email: string; phone: string; emailVerified: boolean; memberCode: string; points: number };
+type MemberQr = { image: string; failed: boolean };
 type Entry = Pick<PointEntry, "id" | "kind" | "service" | "rewardName" | "delta" | "balanceAfter" | "createdAt">;
 type Page = { items: Entry[]; nextCursor: number | null };
 const labels = { earn: "รับแต้ม", redeem: "แลกรางวัล", adjust: "ปรับแต้ม", reverse: "กลับรายการ" };
@@ -35,10 +37,21 @@ export function useMember(enabled: boolean) {
   return { member, failed };
 }
 
-export function MemberArea({ page, member, failed }: {
-  page: Exclude<MemberPage, "settings">; member?: Member; failed: boolean;
+export function MemberArea({ page, member, failed, openCard, qr }: {
+  page: Exclude<MemberPage, "settings">; member?: Member; failed: boolean; openCard: () => void; qr: MemberQr;
 }) {
-  if (page === "history") return <MemberHistory />;
+  if (page === "history") {
+    const query = new URLSearchParams(location.search);
+    const claims = query.get("view") === "claims";
+    return <div className="admin-stack">
+      <nav className="actions" aria-label="ประเภทประวัติ">
+        <a className="button secondary" aria-current={!claims ? "page" : undefined} href="/member/history">แต้มสะสม</a>
+        <a className="button secondary" aria-current={claims ? "page" : undefined} href={claimHistoryPath}>คำขอแต้ม</a>
+      </nav>
+      {claims ? <>{query.has("sent") && <p className="notice success" role="status">ส่งคำขอแล้ว · รอตรวจสอบจากร้าน</p>}<ClaimHistory /></> : <MemberHistory />}
+    </div>;
+  }
+  if (page === "claim") return <ClaimForm />;
   if (page === "password") return <div className="portal-form-page"><PasswordChange /></div>;
   if (!member) {
     return failed ? <div>
@@ -46,10 +59,7 @@ export function MemberArea({ page, member, failed }: {
       <button className="button secondary" type="button" onClick={() => location.reload()}>ลองอีกครั้ง</button>
     </div> : <p role="status">กำลังโหลดบัญชีสมาชิก…</p>;
   }
-  if (page === "card") return <div className="member-home">
-    <MembershipCard member={member} />
-    <MemberHistory compact />
-  </div>;
+  if (page === "card") return <MembershipCard member={member} qr={qr} openCard={openCard} />;
   if (page === "rewards") return <MemberRewards member={member} />;
   return <MemberProfile member={member} />;
 }
@@ -74,47 +84,59 @@ function MemberProfile({ member }: { member: Member }) {
         <div><dt>เบอร์โทร</dt><dd>{member.phone}</dd></div>
       </dl>
     </section>
-    <section className="card member-shop-contact" aria-labelledby="member-contact-heading">
+    <section className="card member-shop-contact" id="shop-contact" aria-labelledby="member-contact-heading">
       <h2 className="app-section-title" id="member-contact-heading"><Store size={20} aria-hidden="true" />ติดต่อร้าน</h2>
       <p className="shop-contact">{contact || "ติดต่อพนักงานที่ร้าน Rabbit Wash"}</p>
     </section>
   </div>;
 }
 
-function MembershipCard({ member }: { member: Member }) {
-  const [qr, setQr] = useState("");
-  const [qrFailed, setQrFailed] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const code = member.memberCode;
+export function useMemberQr(code?: string): MemberQr {
+  const [result, setResult] = useState<(MemberQr & { code: string })>();
   useEffect(() => {
+    if (!code) return;
     let cancelled = false;
     void import("qrcode").then(({ toDataURL }) => toDataURL(code, { width: 336 }))
-      .then((image) => { if (!cancelled) setQr(image); })
-      .catch(() => { if (!cancelled) setQrFailed(true); });
+      .then((image) => { if (!cancelled) setResult({ code, image, failed: false }); })
+      .catch(() => { if (!cancelled) setResult({ code, image: "", failed: true }); });
     return () => { cancelled = true; };
   }, [code]);
+  return result && result.code === code ? result : { image: "", failed: false };
+}
 
+function MembershipCard({ member, qr, openCard }: { member: Member; qr: MemberQr; openCard: () => void }) {
   return <section className="membership-card-wrap" aria-label="บัตรสมาชิก Rabbit Wash Member">
     <div className="membership-card">
       <div className="membership-wordmark"><img src="/rabbit-wash.png" alt="" width="52" height="52" /><strong>Rabbit Wash Member</strong></div>
-      {qr ? <button className="membership-qr" type="button" aria-haspopup="dialog" aria-label="ขยาย QR Code รหัสสมาชิก" onClick={() => dialog.current?.showModal()}>
-        <img src={qr} width="144" height="144" alt="QR Code รหัสสมาชิก" />
-      </button> : <p className="membership-qr-status" role={qrFailed ? "alert" : "status"}>
-        {qrFailed ? "แสดง QR ไม่สำเร็จ ใช้รหัสสมาชิกได้" : "กำลังสร้าง QR Code…"}
+      {qr.image ? <button className="membership-qr" type="button" aria-haspopup="dialog" aria-label="ขยาย QR Code รหัสสมาชิก" onClick={openCard}>
+        <img src={qr.image} width="144" height="144" alt="QR Code รหัสสมาชิก" />
+      </button> : <p className="membership-qr-status" role={qr.failed ? "alert" : "status"}>
+        {qr.failed ? "แสดง QR ไม่สำเร็จ ใช้รหัสสมาชิกได้" : "กำลังสร้าง QR Code…"}
       </p>}
       <dl className="membership-details">
-        <div className="membership-code-panel"><dt>รหัสสมาชิก</dt><dd className="member-code">{code}</dd></div>
+        <div className="membership-code-panel"><dt>รหัสสมาชิก</dt><dd className="member-code">{member.memberCode}</dd></div>
         <div className="membership-balance"><dt>แต้มสะสม</dt><dd className="membership-points"><strong>{number.format(member.points)}</strong> <span>แต้ม</span></dd></div>
       </dl>
     </div>
-    <dialog ref={dialog} className="card reward-dialog member-scan-dialog" aria-labelledby="member-scan-heading">
-      <h2 id="member-scan-heading">QR Code รหัสสมาชิก</h2>
-      {qr && <img src={qr} width="280" height="280" alt="QR Code รหัสสมาชิกสำหรับพนักงาน" />}
-      <strong className="member-code">{code}</strong>
-      <form method="dialog" className="mt-4"><button className="button wide" type="submit">ปิด</button></form>
-    </dialog>
     <p className="membership-instructions">แสดงบัตรนี้ให้พนักงานสแกนหรือใช้รหัสสมาชิก</p>
   </section>;
+}
+
+export function MemberCardDialog({ member, failed, dialog, qr }: {
+  member?: Member; failed: boolean; dialog: RefObject<HTMLDialogElement | null>; qr: MemberQr;
+}) {
+  const code = member?.memberCode;
+  return <dialog ref={dialog} className="app-dialog member-scan-dialog" aria-labelledby="member-scan-heading">
+    <div className="app-dialog-header"><h2 id="member-scan-heading">บัตรสมาชิก</h2>
+      <form method="dialog"><button className="button secondary" type="submit">ปิด</button></form>
+    </div>
+    <div className="app-dialog-body">
+      {failed ? <p role="alert">โหลดบัตรสมาชิกไม่สำเร็จ กรุณาโหลดหน้าใหม่</p> :
+        qr.image ? <img src={qr.image} width="280" height="280" alt="QR Code รหัสสมาชิกสำหรับพนักงาน" /> :
+          <p role={qr.failed ? "alert" : "status"}>{qr.failed ? "แสดง QR ไม่สำเร็จ ใช้รหัสสมาชิกได้" : "กำลังเตรียมบัตรสมาชิก…"}</p>}
+      {code && <div><strong className="member-code">{code}</strong><p>แสดงบัตรนี้ให้พนักงาน</p></div>}
+    </div>
+  </dialog>;
 }
 
 function MemberRewards({ member }: { member: Member }) {
@@ -186,7 +208,7 @@ function RewardCard({ member, reward }: { member: Member; reward: Reward }) {
   </section>;
 }
 
-function MemberHistory({ compact = false }: { compact?: boolean }) {
+function MemberHistory() {
   const [page, setPage] = useState<Page>();
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);
@@ -208,14 +230,9 @@ function MemberHistory({ compact = false }: { compact?: boolean }) {
     } catch (reason) { loadError(reason, () => setError(true)); }
     finally { setPending(false); }
   }
-  const items = compact ? page?.items.slice(0, 3) : page?.items;
+  const items = page?.items;
 
-  return <section id="member-history" className={`card member-ledger${compact ? " member-ledger-preview" : ""}`}
-    aria-labelledby={compact ? "member-ledger-title" : "member-page-title"} aria-busy={pending}>
-    {compact && <div className="member-ledger-heading">
-      <h2 className="app-section-title" id="member-ledger-title"><Clock3 size={20} aria-hidden="true" />รายการแต้มล่าสุด</h2>
-      <a href="/member/history" aria-label="ดูประวัติแต้มทั้งหมด">ดูทั้งหมด<ArrowRight size={16} aria-hidden="true" /></a>
-    </div>}
+  return <section id="member-history" className="card member-ledger" aria-labelledby="member-page-title" aria-busy={pending}>
     {error && <p className="notice error" role="alert">โหลดประวัติแต้มไม่สำเร็จ กรุณาลองอีกครั้ง</p>}
     {!page && (error
       ? <button type="button" className="button secondary" onClick={() => { setError(false); setAttempt((value) => value + 1); }}>ลองอีกครั้ง</button>
@@ -225,16 +242,16 @@ function MemberHistory({ compact = false }: { compact?: boolean }) {
       <p>เมื่อใช้บริการที่ร้าน ประวัติรับและใช้แต้มจะแสดงที่นี่</p>
     </div>}
     {!!items?.length && <>
-      {!compact && <div className="member-ledger-columns" aria-hidden="true"><span>รายการ</span><span>วันและเวลา</span><span>ยอดหลังรายการ</span><span>แต้ม</span></div>}
+      <div className="member-ledger-columns" aria-hidden="true"><span>รายการ</span><span>วันและเวลา</span><span>ยอดหลังรายการ</span><span>แต้ม</span></div>
       <ul className="point-history member-ledger-list">{items.map((entry) => <li className="member-ledger-entry" key={entry.id}>
         <span className="app-icon history-icon">{entry.kind === "earn" ? <Plus size={18} aria-hidden="true" /> : entry.kind === "redeem" ? <Gift size={18} aria-hidden="true" /> : <Clock3 size={18} aria-hidden="true" />}</span>
         <strong className="member-ledger-label">{labels[entry.kind]}{entry.rewardName ? " · " + entry.rewardName : entry.service ? " · " + (entry.service === "wash" ? "ซัก" : "อบ") : ""}</strong>
         <time dateTime={entry.createdAt}>{date.format(new Date(entry.createdAt))}</time>
-        {!compact && <span className="member-ledger-balance"><span className="member-ledger-balance-label">ยอดหลังรายการ </span>{number.format(entry.balanceAfter)} แต้ม</span>}
+        <span className="member-ledger-balance"><span className="member-ledger-balance-label">ยอดหลังรายการ </span>{number.format(entry.balanceAfter)} แต้ม</span>
         <strong className={entry.delta > 0 ? "delta positive" : "delta"}>{entry.delta > 0 ? "+" : ""}{number.format(entry.delta)} แต้ม</strong>
       </li>)}</ul>
     </>}
-    {!compact && page?.nextCursor && <button type="button" className="button secondary member-ledger-more" disabled={pending}
+    {page?.nextCursor && <button type="button" className="button secondary member-ledger-more" disabled={pending}
       onClick={() => { if (page.nextCursor) void more(page.nextCursor); }}>{pending ? "กำลังโหลด…" : "แสดงประวัติเพิ่มเติม"}</button>}
   </section>;
 }

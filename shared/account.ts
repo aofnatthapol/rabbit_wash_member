@@ -3,6 +3,12 @@ import { z } from "zod";
 export const accountRoles = ["member", "staff", "admin"] as const;
 export type AccountRole = typeof accountRoles[number];
 export type AuthArea = "shop" | "customer";
+export const staffPermissionColumns = {
+  earnPoints: "can_earn_points",
+  redeemRewards: "can_redeem_rewards",
+} as const;
+export type StaffPermission = keyof typeof staffPermissionColumns;
+export type StaffPermissions = Record<StaffPermission, boolean>;
 export const TERMS_VERSION = "2026-12-09";
 
 export function isAuthArea(value: unknown): value is AuthArea {

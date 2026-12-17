@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
-import { isAuthArea, type AccountRole, type AuthArea } from "../../shared/account";
+import { isAuthArea, staffPermissionColumns, type AccountRole, type AuthArea, type StaffPermission } from "../../shared/account";
 import { memberCodeSchema } from "../../shared/points";
 import { readAuthSession } from "./auth";
 import { readJson } from "../http";
@@ -55,7 +55,7 @@ accounts.get("/staff/members/:code", requireRole("staff", "admin"), async (c) =>
   return c.json({ ...member, active: member.active === 1 });
 });
 
-type ManagedAccount = { id: string; email: string; role: "member" | "staff"; active: number };
+type ManagedAccount = { id: string; name: string; email: string; role: "member" | "staff"; active: number } & Record<StaffPermission, number>;
 const pageSize = 25;
 const accountId = z.uuid();
 
@@ -66,10 +66,13 @@ accounts.get("/admin/accounts", requireRole("admin"), async (c) => {
   if (!role.success) return c.json({ error: "invalid_filter" }, 400);
   const filter = role.data ?? null;
   const { results } = await c.env.DB.prepare(`
-    SELECT id, email, role, active FROM users
+    SELECT id, name, email, role, active, can_earn_points AS earnPoints, can_redeem_rewards AS redeemRewards FROM users
     WHERE id > ? AND role IN ('member', 'staff') AND (? IS NULL OR role = ?) ORDER BY id LIMIT ?
   `).bind(cursor, filter, filter, pageSize + 1).all<ManagedAccount>();
-  const items = results.slice(0, pageSize).map((row) => ({ ...row, active: row.active === 1 }));
+  const items = results.slice(0, pageSize).map(({ earnPoints, redeemRewards, ...row }) => ({
+    ...row, active: row.active === 1,
+    permissions: { earnPoints: earnPoints === 1, redeemRewards: redeemRewards === 1 },
+  }));
   return c.json({ items, nextCursor: results.length > pageSize ? items.at(-1)?.id ?? null : null });
 });
 
@@ -105,6 +108,36 @@ accounts.patch("/admin/accounts/:id/status", requireRole("admin"), async (c) => 
   ]);
   if (changed.results.length !== 1) return c.json({ error: "account_not_changed" }, 409);
   return c.json({ active: request.data.active });
+});
+
+const permissionSchema = z.strictObject({ permission: z.enum(["earnPoints", "redeemRewards"]), enabled: z.boolean() });
+
+accounts.patch("/admin/staff/:id/permissions", requireRole("admin"), async (c) => {
+  const target = accountId.safeParse(c.req.param("id"));
+  const input = permissionSchema.safeParse(await readJson(c.req.raw));
+  if (!target.success || !input.success) return c.json({ error: "invalid_permission_request" }, 400);
+
+  const { permission, enabled } = input.data;
+  const column = staffPermissionColumns[permission];
+  const eventId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const [, saved] = await c.env.DB.batch([
+    c.env.DB.prepare(`
+      INSERT INTO staff_permission_audit (id, actor_id, staff_id, permission, enabled, created_at)
+      SELECT ?, actor.id, target.id, ?, ?, ?
+      FROM users actor JOIN session s ON s.userId = actor.id
+      JOIN users target ON target.id = ? AND target.role = 'staff'
+      WHERE actor.id = ? AND actor.active = 1 AND actor.role = 'admin'
+        AND s.id = ? AND julianday(s.expiresAt) > julianday(?) AND target.${column} <> ?
+    `).bind(eventId, permission, Number(enabled), now, target.data, c.var.userId, c.var.sessionId, now, Number(enabled)),
+    c.env.DB.prepare(`
+      UPDATE users SET ${column} = ?, updatedAt = ?
+      WHERE id = ? AND EXISTS (SELECT 1 FROM staff_permission_audit WHERE id = ?)
+      RETURNING id
+    `).bind(Number(enabled), now, target.data, eventId),
+  ]);
+  if (saved.results.length !== 1) return c.json({ error: "permission_not_changed" }, 409);
+  return c.json({ permission, enabled });
 });
 
 export default accounts;

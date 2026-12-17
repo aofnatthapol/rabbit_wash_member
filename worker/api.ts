@@ -3,9 +3,12 @@ import { bodyLimit } from "hono/body-limit";
 import { accountArea, isAuthArea, loginSchema, registrationSchema } from "../shared/account";
 import accountEmail, { accountEmailEnabled, deliverAccountEmail } from "./accounts/account-email";
 import accounts from "./accounts/account-routes";
+import appointments from "./appointments";
 import { createAuth, readAuthSession, readSessionCookie, registerMember } from "./accounts/auth";
 import { readJson } from "./http";
 import points from "./point-routes";
+import pointClaims from "./point-claims";
+import { slipMaxBytes } from "../shared/point-claims";
 import passwords, { credentialForEmail } from "./accounts/password";
 import push from "./push/routes";
 const app = new Hono<{ Bindings: Env }>();
@@ -28,10 +31,10 @@ app.on(["POST", "PUT", "PATCH", "DELETE"], "/api/*", async (c, next) => {
   await next();
 });
 
-app.use("/api/*", bodyLimit({
-  maxSize: 4096,
-  onError: (c) => c.json({ error: "request_too_large" }, 413),
-}));
+const onLargeBody = bodyLimit({ maxSize: slipMaxBytes + 8192, onError: (c) => c.json({ error: "request_too_large" }, 413) });
+const onNormalBody = bodyLimit({ maxSize: 4096, onError: (c) => c.json({ error: "request_too_large" }, 413) });
+app.use("/api/*", (c, next) => (c.req.method === "POST" && c.req.path === "/api/member/point-claims"
+  ? onLargeBody : onNormalBody)(c, next));
 
 app.post("/api/auth/register", async (c) => {
   const { success } = await c.env.AUTH_RATE_LIMIT.limit({
@@ -107,8 +110,16 @@ app.get("/api/auth/session", async (c) => {
   if (!active) return c.json({ error: "sign_in_required" }, 401);
   const { session, headers } = active;
   for (const cookie of headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
+  const staff = session.user.role === "staff" ? await c.env.DB.prepare(`
+    SELECT can_earn_points AS earnPoints, can_redeem_rewards AS redeemRewards
+    FROM users WHERE id = ? AND role = 'staff' AND active = 1
+  `).bind(session.user.id).first<{ earnPoints: number; redeemRewards: number }>() : null;
+  const admin = session.user.role === "admin";
   return c.json({
-    user: { id: session.user.id, role: session.user.role, emailVerified: session.user.emailVerified },
+    user: {
+      id: session.user.id, name: session.user.name, role: session.user.role, emailVerified: session.user.emailVerified,
+      permissions: { earnPoints: admin || staff?.earnPoints === 1, redeemRewards: admin || staff?.redeemRewards === 1 },
+    },
   });
 });
 
@@ -135,7 +146,9 @@ app.post("/api/auth/logout", async (c) => {
 });
 
 app.route("/api", accounts);
+app.route("/api", appointments);
 app.route("/api", points);
+app.route("/api", pointClaims);
 app.route("/api", passwords);
 app.route("/api", accountEmail);
 app.route("/api", push);

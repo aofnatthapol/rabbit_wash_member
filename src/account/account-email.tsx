@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Phone } from "lucide-react";
 import { accountEmailRequestSchema, emailVerificationSchema, passwordResetSchema } from "../../shared/account";
 import { ApiError, json, request } from "../api";
+import { PageHeader } from "../ui/page-header";
 
 export function useAccountEmailStatus(check = true) {
   const [status, setStatus] = useState<"loading" | "enabled" | "disabled" | "error">("loading");
@@ -80,7 +81,7 @@ export function AccountEmailForm({ purpose, token }: { purpose: "verify" | "rese
       <strong>Rabbit Wash Member</strong>
     </div></div>
     <section className="form-panel" aria-labelledby="account-email-heading">
-      <h1 id="account-email-heading">{title}</h1>
+      <PageHeader id="account-email-heading" title={title} />
       {done && <p className="notice success" role="status">{!completing
         ? "หากบัญชีเข้าเงื่อนไข ระบบจะส่งอีเมลให้ กรุณาตรวจกล่องขาเข้าและอีเมลขยะ"
         : verify ? "ยืนยันอีเมลสำเร็จแล้ว" : "ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบด้วยรหัสใหม่"}</p>}

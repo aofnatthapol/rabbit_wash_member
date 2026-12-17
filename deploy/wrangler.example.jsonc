@@ -28,6 +28,7 @@
     "database_id": "00000000-0000-4000-8000-000000000002",
     "migrations_dir": "../../migrations"
   }],
+  "r2_buckets": [{ "binding": "POINT_SLIPS", "bucket_name": "rabbit-wash-point-slips-production" }],
   "ratelimits": [
     { "name": "AUTH_RATE_LIMIT", "namespace_id": "104", "simple": { "limit": 10, "period": 60 } }
   ]
