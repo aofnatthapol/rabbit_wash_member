@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, SlidersHorizontal } from "lucide-react";
 import { appointmentDetails, appointmentLabels, formatJobNumber, jobNumberSearch, nextAppointmentStatus, queueViews, type Appointment, type AppointmentEvent, type AppointmentStatus, type QueueView } from "../shared/appointments";
 import { ApiError, json, request } from "./api";
@@ -92,9 +92,9 @@ function AppointmentQueue({ admin, view, number }: { admin: boolean; view: Queue
     {error && <p role="alert" className="notice error">โหลดคิวงานไม่สำเร็จ <a href={location.href}>ลองอีกครั้ง</a></p>}
     {!queue && !error && <p role="status">กำลังโหลดคิวงาน…</p>}
     {queue?.items.length === 0 && <p className="card">{number ? "ไม่พบเลขงานนี้ในคิวของคุณ" : view === "active" ? "ยังไม่มีงานในคิว" : "ไม่มีงานในตัวกรองนี้"}</p>}
-    {listByJob ? !!queue?.items.length && <ul className="job-list">{queue.items.map((job) => <JobRow key={job.id} job={job} href={detailPath(job.id, view, number)} />)}</ul> :
+    {listByJob ? !!queue?.items.length && <JobList>{queue.items.map((job) => <JobRow key={job.id} job={job} href={detailPath(job.id, view, number)} />)}</JobList> :
       groups.filter((group) => group.slots.length).map((group) => <section key={group.label}>
-        <h2>{group.label}</h2><ul className="job-list">{group.slots.map(({ job, type, at }) => <JobRow key={job.id + type} job={job} href={detailPath(job.id, view)} type={type} at={at} />)}</ul>
+        <h2>{group.label}</h2><JobList>{group.slots.map(({ job, type, at }) => <JobRow key={job.id + type} job={job} href={detailPath(job.id, view)} type={type} at={at} />)}</JobList>
       </section>)}
     {queue?.nextOffset != null && <button className="button secondary" type="button" disabled={pending}
       onClick={() => void more(queue.nextOffset!)}>แสดงงานเพิ่มเติม</button>}
@@ -136,11 +136,22 @@ function QueueFilters({ filters, filterLabel, view, number }: {
   </>;
 }
 
+function JobList({ children }: { children: ReactNode }) {
+  return <div className="job-list-panel">
+    <div className="job-list-columns" aria-hidden="true"><span>เลขงาน</span><span>ลูกค้าและบริการ</span><span>นัดหมาย</span><span>สถานะ</span></div>
+    <ul className="job-list">{children}</ul>
+  </div>;
+}
+
 function JobRow({ job, href, type, at }: { job: Appointment; href: string; type?: string; at?: string | null }) {
+  const showPickup = job.status === "scheduled" || (isClosed(job) && !job.returnAt);
+  const slotType = type ?? (showPickup ? "รับผ้า" : "ส่งคืน");
+  const slotAt = type ? at : showPickup ? job.pickupAt : job.returnAt;
   return <li><a className="app-action-card job-row" href={href}>
-    <span><span className="job-number">{formatJobNumber(job.jobNumber)}</span>
-      <strong>{type ? type + " · " : ""}{job.customerName}</strong><small>{job.service} · {job.assigneeName || "ยังไม่ได้มอบหมาย"}</small></span>
-    <span><strong className="status-pill">{appointmentLabels[job.status]}</strong>{at && <small>{format(at)}</small>}</span>
+    <span className="job-number">{formatJobNumber(job.jobNumber)}</span>
+    <span className="job-row-customer"><strong>{job.customerName}</strong><small>{job.service} · {job.assigneeName || "ยังไม่ได้มอบหมาย"}</small></span>
+    <span className="job-row-slot"><strong>{slotType}</strong><small>{slotAt ? format(slotAt) : "ยังไม่ได้นัด"}</small></span>
+    <span className="job-row-status"><strong className="status-pill">{appointmentLabels[job.status]}</strong></span>
   </a></li>;
 }
 
@@ -173,7 +184,7 @@ function AppointmentDetail({ id, admin, back }: { id: string; admin: boolean; ba
     <a className="settings-back job-back" href={back}>กลับไปคิวงาน</a>
     {error && <p className="notice error" role="alert">{error}</p>}
     {!job && !error && <p role="status">กำลังโหลดใบงาน…</p>}
-    {job && (editing ? <AppointmentForm job={job} onCancel={() => setEditing(false)} /> : <>
+    {job && (editing ? <AppointmentForm job={job} onCancel={() => setEditing(false)} /> : <div className="job-detail-layout">
       <section className="card">
         <div className="job-section-heading"><span className="job-number">{formatJobNumber(job.jobNumber)}</span>
           <span className="status-pill active">{appointmentLabels[job.status]}</span></div>
@@ -194,12 +205,12 @@ function AppointmentDetail({ id, admin, back }: { id: string; admin: boolean; ba
             <button className="button secondary" type="button" disabled={pending} onClick={() => void change("cancelled", job.version)}>ยกเลิกงาน</button></>}
         </div>
       </section>
-      <section className="card"><h2>ประวัติใบงาน</h2><ul className="job-events">
+      <section className="card job-timeline"><h2>ประวัติใบงาน</h2><ul className="job-events">
         {detail.events.map((event) => <li key={event.version}>
           <strong>{appointmentLabels[event.status]}</strong> · {event.actorName}<small>{format(event.recordedAt)} · นัดรับ {format(event.pickupAt)}{event.returnAt ? ` · นัดส่ง ${format(event.returnAt)}` : ""}{event.assigneeName ? ` · ${event.assigneeName}` : ""}</small>
         </li>)}
       </ul></section>
-    </>)}
+    </div>)}
   </div>;
 }
 
@@ -237,15 +248,22 @@ function AppointmentForm({ job, onCancel }: { job?: Appointment; onCancel?: () =
         ? "บันทึกไม่ได้ กรุณาตรวจรหัสสมาชิก ผู้รับผิดชอบ หรือโหลดใบงานล่าสุด" : "บันทึกนัดไม่สำเร็จ กรุณาลองอีกครั้ง");
     } finally { setPending(false); }
   }
-  return <form className="card job-form" onSubmit={save}>
-    <h2>{job ? "แก้ไขนัดหมาย" : "สร้างนัดหมาย"}</h2>
+  return <form className="job-form" onSubmit={save}>
+    {job && <h2>แก้ไขนัดหมาย</h2>}
     {error && <p className="notice error" role="alert">{error}</p>}
-    <fieldset disabled={pending}>
-      <div className="job-form-grid">
+    <fieldset className="job-form-layout" disabled={pending}>
+      <section className="card job-form-section" aria-labelledby="job-customer-heading">
+        <h2 id="job-customer-heading">ข้อมูลลูกค้า</h2>
+        <div className="job-form-grid">
         <label className="field">ชื่อลูกค้า<input name="name" required maxLength={100} defaultValue={job?.customerName} /></label>
         <label className="field">เบอร์โทร<input name="phone" type="tel" required defaultValue={job?.phone} /></label>
-        <label className="field">บริการ<input name="service" required maxLength={120} placeholder="เช่น ซักและอบ" defaultValue={job?.service} /></label>
         <label className="field">รหัสสมาชิก (ถ้ามี)<input name="member" autoCapitalize="characters" defaultValue={job?.memberCode ?? new URLSearchParams(location.search).get("member") ?? ""} /></label>
+        <label className="field">บริการ<input name="service" required maxLength={120} defaultValue={job?.service} /></label>
+        </div>
+      </section>
+      <section className="card job-form-section" aria-labelledby="job-schedule-heading">
+        <h2 id="job-schedule-heading">กำหนดนัดหมาย</h2>
+        <div className="job-form-grid">
         <label className="field">วิธีรับผ้า<select value={handoff} onChange={(event) => setHandoff(event.target.value === "shop" ? "shop" : "pickup")}>
           <option value="pickup">ไปรับผ้า</option><option value="shop">รับผ้าที่ร้าน</option>
         </select></label>
@@ -256,10 +274,11 @@ function AppointmentForm({ job, onCancel }: { job?: Appointment; onCancel?: () =
         </select></label>
         <label className="field">นัดรับ (เวลาไทย)<input type="datetime-local" name="pickup" required defaultValue={localInput(job?.pickupAt) || localInput(new Date().toISOString())} /></label>
         <label className="field">นัดส่งคืน (ถ้ามี)<input type="datetime-local" name="return" defaultValue={localInput(job?.returnAt)} /></label>
-      </div>
-      <label className="field">จุดนัดหรือหมายเหตุ<textarea name="location" required={handoff === "pickup"} maxLength={300} defaultValue={job?.location} /></label>
-      <div className="actions"><button className="button" disabled={!team} type="submit">{pending ? "กำลังบันทึก…" : "บันทึกนัด"}</button>
-        {onCancel ? <button className="button secondary" type="button" onClick={onCancel}>ยกเลิกการแก้ไข</button> : <a className="button secondary" href={jobsPath}>กลับไปคิวงาน</a>}
+        </div>
+        <label className="field job-location-field">จุดนัดหรือหมายเหตุ<textarea name="location" required={handoff === "pickup"} maxLength={300} defaultValue={job?.location} /></label>
+      </section>
+      <div className="actions job-form-actions"><button className="button" disabled={!team} type="submit">{pending ? "กำลังบันทึก…" : "บันทึกนัด"}</button>
+        {onCancel && <button className="button secondary" type="button" onClick={onCancel}>ยกเลิกการแก้ไข</button>}
       </div>
     </fieldset>
   </form>;

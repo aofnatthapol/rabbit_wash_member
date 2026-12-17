@@ -142,6 +142,7 @@ export function Portal({ route }: { route: PortalRoute }) {
 
   const forbidden = (!admin && "adminOnly" in route) || !canOpen(route.page);
   const customHeading = !forbidden && (route.page === "staff-management" || (route.page === "overview" && !admin));
+  const creatingJob = route.page === "jobs" && admin && new URLSearchParams(location.search).has("new");
   return <div className="app-shell staff-shell">
     {skipNavigation}
     <header className="staff-topbar">
@@ -151,7 +152,8 @@ export function Portal({ route }: { route: PortalRoute }) {
     </header>
     <aside className="staff-sidebar">{navigation}</aside>
     <main className="staff-content" id="portal-main" tabIndex={-1}>
-      {!customHeading && <PageHeader title={route.title} back={settingsBack} />}
+      {!customHeading && <PageHeader title={creatingJob ? "สร้างนัดหมาย" : route.title}
+        back={creatingJob ? { href: jobsPath, label: "กลับไปคิวงาน" } : settingsBack} />}
       {logoutNotice}
       {forbidden ? <section className="card">
         <p role="alert">บัญชีนี้ไม่มีสิทธิ์เข้าหน้านี้</p><a href="/dashboard">กลับหน้าหลัก</a>

@@ -15,13 +15,24 @@
   .job-filter-options a:hover, .job-filter-options a[aria-current="page"] { background: var(--color-mint); }
   .directory-view { margin-block: .75rem; font-size: .875rem; }
   .job-list { display: grid; gap: .5rem; }
-  .job-row { grid-template-columns: minmax(0, 1fr) auto; overflow-wrap: anywhere; }
-  .job-row > span + span { text-align: end; }
+  .job-list-columns { display: none; }
+  .job-row {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "number status" "customer slot";
+    align-items: start; gap: .2rem .6rem; overflow-wrap: anywhere;
+  }
+  .job-row .job-number { grid-area: number; }
+  .job-row-customer { grid-area: customer; }
+  .job-row-slot { grid-area: slot; text-align: end; }
+  .job-row-status { grid-area: status; justify-self: end; }
   .job-number {
     display: block; margin-block-end: .2rem; color: var(--color-forest); font-size: .8rem;
     font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .025em;
   }
-  .job-form { max-inline-size: 49rem; }
+  .job-form { max-inline-size: 68rem; }
+  .job-form-layout, .job-detail-layout { display: grid; gap: var(--app-gap); align-items: start; }
+  .job-form-section { min-inline-size: 0; }
+  .job-form-section .field select { inline-size: 100%; }
+  .job-location-field textarea { min-block-size: 5.5rem; resize: vertical; }
   .job-form-grid, .job-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .45rem 1rem; }
   .job-detail-grid { margin-block: 1rem; }
   .job-detail-grid dd { margin: 0; }
@@ -29,6 +40,26 @@
   .job-events li + li { border-block-start: 1px solid var(--color-line); }
   .job-events small { display: block; }
   .job-back { justify-self: start; }
+  @media (min-width: 58rem) {
+    .job-form-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr); align-items: stretch; }
+    .job-form-actions { grid-column: 1 / -1; justify-content: flex-end; }
+    .job-form-section .job-form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+    .job-detail-layout { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  }
+  @media (min-width: 64rem) {
+    .job-list-panel { border: 1px solid var(--color-line); border-radius: var(--app-radius); background: var(--color-paper); overflow: hidden; }
+    .job-list-panel .job-list { gap: 0; }
+    .job-list-columns, .job-list-panel .job-row {
+      display: grid; grid-template-columns: minmax(7rem, .7fr) minmax(0, 1.6fr) minmax(10rem, 1fr) minmax(7.5rem, .7fr);
+      gap: .85rem; padding: .8rem 1rem; align-items: center;
+    }
+    .job-list-columns { background: color-mix(in srgb, var(--color-canvas) 50%, var(--color-paper)); color: var(--color-muted); font-size: .84rem; font-weight: 600; }
+    .job-list-panel .job-row { grid-template-areas: "number customer slot status"; border: 0; border-block-start: 1px solid var(--color-line); border-radius: 0; }
+    .job-list-panel .job-row .job-number { margin: 0; }
+    .job-list-panel .job-row-slot { text-align: start; }
+    .job-list-panel .job-row-status { justify-self: start; }
+    .job-list-panel .job-row:focus-visible { outline-offset: -3px; }
+  }
   .staff-shell .staff-earn-entry { inline-size: 100%; max-inline-size: 46rem; }
   .staff-shell .staff-earn-back { margin-block-end: .8rem; gap: .45rem; }
   .staff-shell .staff-back-to-members.staff-back-to-methods { display: inline-flex; }

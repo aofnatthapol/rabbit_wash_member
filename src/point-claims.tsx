@@ -103,10 +103,11 @@ export function ClaimForm() {
     } catch (reason) { setError(describeError(reason)); }
     finally { setPending(false); }
   }
-  return <form className="card portal-form-page" onSubmit={submit}>
+  return <form className="card portal-form-page claim-entry" onSubmit={submit}>
     <p className="notice">ปัจจุบันรองรับการโอนชำระ เท่านั้น</p>
     {error && <p className="notice error" role="alert">{error}</p>}
-    <fieldset disabled={pending}>
+    <fieldset className="claim-entry-layout" disabled={pending}>
+      <div className="claim-entry-fields">
       <div className="job-form-grid">
         <label className="field">วันที่ใช้งาน<input type="text" name="date" inputMode="numeric" required
           defaultValue={today} placeholder="DD/MM/YYYY" maxLength={10} pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"
@@ -116,8 +117,11 @@ export function ClaimForm() {
       <ServicePicker mode="claim" />
       <label className="field">หมายเลขเครื่อง<input type="text" name="number" inputMode="numeric" required
         pattern={machineNumberPattern} maxLength={20} /></label>
-      <SlipAttachment file={slip} onChange={setSlip} />
-      <div className="claim-form-actions"><button className="button" disabled={!slip} type="submit">{pending ? "กำลังส่ง…" : "ส่งคำขอแต้ม"}</button></div>
+      </div>
+      <div className="claim-entry-attachment">
+        <SlipAttachment file={slip} onChange={setSlip} />
+        <div className="claim-form-actions"><button className="button" disabled={!slip} type="submit">{pending ? "กำลังส่ง…" : "ส่งคำขอแต้ม"}</button></div>
+      </div>
     </fieldset>
   </form>;
 }
@@ -268,9 +272,10 @@ function ReviewCard({ claim, onReviewed }: { claim: ReviewClaim; onReviewed: (me
     {claim.paymentRef && <p>เลขอ้างอิง {claim.paymentRef}</p>}
     {expired ? <p className="text-muted">ครบระยะเวลาเก็บสลิปแล้ว</p> : <details className="claim-review" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{claim.status === "pending" ? "เปิดสลิปและตรวจคำขอ" : "เปิดสลิป"}</summary>
-      {open && <>
+      {open && <div className={claim.status === "pending" ? "claim-review-workspace" : undefined}>
         <a href={slipUrl} target="_blank" rel="noreferrer" aria-label="เปิดภาพสลิปขนาดเต็ม"><img className="claim-slip" src={slipUrl} alt="สลิปการชำระเงิน"
           onLoad={() => setSlipReady(true)} onError={() => { setSlipReady(false); setError("เปิดสลิปไม่ได้ กรุณาขอข้อมูลเพิ่ม"); }} /></a>
+        <div>
         {error && <p className="notice error" role="alert">{error}</p>}
         {claim.status === "pending" && <form onSubmit={review}>
           <fieldset disabled={pending}>
@@ -282,7 +287,8 @@ function ReviewCard({ claim, onReviewed }: { claim: ReviewClaim; onReviewed: (me
             <button className="button" type="submit" disabled={action === "approve" && !slipReady}>{pending ? "กำลังบันทึก…" : action === "approve" ? "ยืนยันและให้แต้ม" : "ส่งเหตุผลให้สมาชิก"}</button>
           </fieldset>
         </form>}
-      </>}
+        </div>
+      </div>}
     </details>}
   </>;
 }
