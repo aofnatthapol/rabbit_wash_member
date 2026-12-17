@@ -55,7 +55,9 @@ npx wrangler d1 export DB --remote --config deploy/production/wrangler.jsonc --o
 
 ### อัปเดตเวอร์ชัน production
 
-ก่อนเปิดฟอร์มขอแต้ม ให้สร้าง R2 bucket แบบส่วนตัวสำหรับสลิปและเพิ่ม binding `POINT_SLIPS` ใน production config ตามแม่แบบ แล้วลง migration `0010_point_claims.sql` ภายใต้ขั้นตอน deploy ด้านล่าง เจ้าของต้องเพิ่มเครื่องจริงก่อนเปิดรับคำขอ ห้ามเปิด URL สาธารณะให้ bucket เพราะแอพตรวจสิทธิ์ก่อนส่งรูปจาก Worker
+สลิปอยู่ในฐาน D1 แยกจากฐานสมาชิก ใช้ binding `POINT_SLIPS` และ migration ใน `migrations-slips/` จำกัดพื้นที่ภาพรวม 100 MB และลบไฟล์เมื่อครบ 30 วันหลังตรวจ โดยคงผลคำขอและประวัติแต้มไว้ Worker ตรวจสิทธิ์ก่อนส่งภาพ เจ้าของต้องเพิ่มเครื่องจริงก่อนเปิดรับคำขอ
+
+ก่อน deploy ให้ตรวจว่า `DB` และ `POINT_SLIPS` เป็นคนละฐาน แล้วรัน `npx wrangler d1 migrations apply POINT_SLIPS --remote --config deploy/production/wrangler.jsonc` และ migration ของ `DB` ตามลำดับด้านล่าง ตารางลบรูปทำงานตาม Cron ของ Worker
 
 1. ใช้ `npx wrangler login` หรือโปรไฟล์ Cloudflare ของบัญชีที่ดูแล Worker `rabbitwashmember` หากเครื่องยังไม่มี config ให้คัดลอก [แม่แบบ](deploy/wrangler.example.jsonc) ไปที่ `deploy/production/wrangler.jsonc` แล้วตรวจชื่อ Worker, `account_id`, D1 ID และ `APP_ORIGIN` ให้ตรงกับเว็บจริง
 2. ตรวจและ build จาก config production โดยระบุไฟล์ที่ Wrangler จะใช้ให้ชัดเจน
@@ -103,6 +105,7 @@ npm ci
 # ข้ามคำสั่งสร้าง secret หากมี .dev.vars อยู่แล้ว
 node -e "require('node:fs').writeFileSync('.dev.vars', 'BETTER_AUTH_SECRET=' + require('node:crypto').randomBytes(32).toString('hex') + '\n', { flag: 'wx' })"
 npm run db:migrate:local
+npx wrangler d1 migrations apply POINT_SLIPS --local
 npm run dev
 ```
 

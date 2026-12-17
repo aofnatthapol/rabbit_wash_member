@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Upload } from "lucide-react";
-import { claimReview, claimServiceLabels, claimStatusLabels, machineFields, machineNumberPattern, slipMaxBytes, slipMimeTypes,
+import { claimReview, claimServiceLabels, claimStatusLabels, machineFields, machineNumberPattern, slipMaxBytes, slipMimeTypes, slipRetentionMs, slipSourceMaxBytes,
   type Machine, type PointClaim, type ReviewClaim } from "../shared/point-claims";
 import { ApiError, json, request } from "./api";
 import { claimFormPath, claimHistoryPath } from "./portal-routes";
@@ -29,11 +29,33 @@ type Page<T> = { items: T[]; nextOffset: number | null };
 const serviceOptions = ["wash", "dry"] as const;
 const statusOptions = ["pending", "approved", "needs_info"] as const;
 
+async function prepareSlip(file: File) {
+  if (file.size <= slipMaxBytes) return file;
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("image_processing_unavailable");
+    for (const [maxSide, quality] of [[1800, .84], [1600, .76], [1400, .70], [1100, .65]]) {
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      context.fillStyle = "white";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size <= slipMaxBytes) return new File([blob], "slip.jpg", { type: "image/jpeg" });
+    }
+    throw new Error("image_too_large");
+  } finally { image.close(); }
+}
+
 function describeError(error: unknown) {
   if (error instanceof ApiError) {
     switch (error.code) {
       case "invalid_claim": return "ตรวจวันที่ เวลา และหมายเลขเครื่องอีกครั้ง เวลาใช้งานต้องไม่อยู่ในอนาคต";
-      case "invalid_slip": case "request_too_large": return "กรุณาเลือกไฟล์สลิป JPG, PNG หรือ WebP ขนาดไม่เกิน 3 MB";
+      case "invalid_slip": case "request_too_large": return "กรุณาแนบไฟล์สลิป JPG, PNG หรือ WebP ใหม่";
+      case "slip_storage_full": return "พื้นที่เก็บสลิปเต็มชั่วคราว กรุณาติดต่อร้าน";
       case "machine_unavailable": return "ไม่พบเครื่องที่เปิดรับคำขอสำหรับบริการนี้ กรุณาตรวจหมายเลขเครื่องและประเภทบริการ";
       case "claim_not_submitted": return "ส่งคำขอไม่ได้ สลิปนี้อาจถูกใช้แล้ว กรุณาตรวจในประวัติคำขอหรือติดต่อร้าน";
       case "review_unavailable": return "บันทึกไม่ได้ คำขออาจถูกตรวจแล้ว เลขธุรกรรมถูกใช้แล้ว หรือบัญชีสมาชิกถูกปิด";
@@ -104,6 +126,7 @@ function SlipAttachment({ file, onChange }: { file?: File; onChange: (value: Fil
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
+  const [preparing, setPreparing] = useState(false);
   const [preview, setPreview] = useState<{ file: File; url: string }>();
   useEffect(() => {
     if (!file) return;
@@ -114,20 +137,24 @@ function SlipAttachment({ file, onChange }: { file?: File; onChange: (value: Fil
 
   return <div className="field">
     <span>สลิปการโอน (ต้องแนบ)</span>
-    <input ref={input} type="file" name="slip" accept={slipMimeTypes.join(",")} hidden onChange={(event) => {
+    <input ref={input} type="file" name="slip" accept={slipMimeTypes.join(",")} hidden onChange={async (event) => {
       const selected = event.currentTarget.files?.[0];
       event.currentTarget.value = "";
       if (!selected) return;
-      if (!selected.size || selected.size > slipMaxBytes || !slipMimeTypes.some((type) => type === selected.type)) {
-        setError("เลือก JPG, PNG หรือ WebP ไม่เกิน 3 MB");
+      if (!selected.size || selected.size > slipSourceMaxBytes || !slipMimeTypes.some((type) => type === selected.type)) {
+        setError("เลือก JPG, PNG หรือ WebP ไม่เกิน 10 MB");
         return;
       }
       setError("");
-      onChange(selected);
+      setPreparing(true);
+      onChange(undefined);
+      try { onChange(await prepareSlip(selected)); }
+      catch { setError("เตรียมรูปไม่ได้ กรุณาเลือกสลิปที่เล็กลงและอ่านได้ชัด"); }
+      finally { setPreparing(false); }
     }} />
-    {!file ? <button type="button" ref={pick} className="claim-upload-target" onClick={() => input.current?.click()}>
+    {!file ? <button type="button" ref={pick} className="claim-upload-target" disabled={preparing} onClick={() => input.current?.click()}>
       <span className="app-icon"><Upload size={20} aria-hidden="true" /></span>
-      <span><strong>แนบสลิป</strong><small>JPG, PNG หรือ WebP ไม่เกิน 3 MB</small></span>
+      <span><strong>{preparing ? "กำลังเตรียมรูป…" : "แนบสลิป"}</strong><small>JPG, PNG หรือ WebP ไม่เกิน 10 MB</small></span>
     </button> : <div className="claim-upload-preview">
       {preview?.file === file && <img src={preview.url} alt="ตัวอย่างสลิปที่แนบ" />}
       <div className="claim-upload-details"><p title={file.name}>{file.name}</p>
@@ -218,6 +245,7 @@ function ReviewCard({ claim, onReviewed }: { claim: ReviewClaim; onReviewed: (me
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const slipUrl = `${reviewApi}/${claim.id}/slip`;
+  const expired = claim.reviewedAt && Date.now() >= Date.parse(claim.reviewedAt) + slipRetentionMs;
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || (action === "approve" && !slipReady)) return;
@@ -238,7 +266,7 @@ function ReviewCard({ claim, onReviewed }: { claim: ReviewClaim; onReviewed: (me
     <p>สมาชิก {claim.memberCode}</p>
     {claim.reviewNote && <p>{claim.reviewNote}</p>}
     {claim.paymentRef && <p>เลขอ้างอิง {claim.paymentRef}</p>}
-    <details className="claim-review" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    {expired ? <p className="text-muted">ครบระยะเวลาเก็บสลิปแล้ว</p> : <details className="claim-review" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{claim.status === "pending" ? "เปิดสลิปและตรวจคำขอ" : "เปิดสลิป"}</summary>
       {open && <>
         <a href={slipUrl} target="_blank" rel="noreferrer" aria-label="เปิดภาพสลิปขนาดเต็ม"><img className="claim-slip" src={slipUrl} alt="สลิปการชำระเงิน"
@@ -255,7 +283,7 @@ function ReviewCard({ claim, onReviewed }: { claim: ReviewClaim; onReviewed: (me
           </fieldset>
         </form>}
       </>}
-    </details>
+    </details>}
   </>;
 }
 

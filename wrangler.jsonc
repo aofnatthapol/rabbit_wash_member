@@ -28,9 +28,14 @@
       "database_name": "rabbit-wash-member-local",
       "database_id": "00000000-0000-4000-8000-000000000001",
       "migrations_dir": "migrations"
+    },
+    {
+      "binding": "POINT_SLIPS",
+      "database_name": "rabbit-wash-point-slips-local",
+      "database_id": "00000000-0000-4000-8000-000000000003",
+      "migrations_dir": "migrations-slips"
     }
   ],
-  "r2_buckets": [{ "binding": "POINT_SLIPS", "bucket_name": "rabbit-wash-point-slips-local" }],
   "ratelimits": [
     { "name": "AUTH_RATE_LIMIT", "namespace_id": "100", "simple": { "limit": 10, "period": 60 } }
   ]

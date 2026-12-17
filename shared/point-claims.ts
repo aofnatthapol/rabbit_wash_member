@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-export const slipMaxBytes = 3 * 1024 * 1024;
+export const slipMaxBytes = 350_000;
+export const slipSourceMaxBytes = 10 * 1024 * 1024;
+export const slipRetentionMs = 30 * 86_400_000;
 export const slipMimeTypes = ["image/jpeg", "image/png", "image/webp"] as const;
 export const claimServices = ["wash", "dry"] as const;
 export const claimServiceLabels = { wash: "ซัก", dry: "อบ" } as const;

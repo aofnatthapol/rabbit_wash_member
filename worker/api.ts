@@ -20,7 +20,7 @@ app.use("/api/*", async (c, next) => {
 });
 
 app.get("/api/health", async (c) => {
-  await c.env.DB.prepare("SELECT 1").first();
+  await Promise.all([c.env.DB.prepare("SELECT 1").first(), c.env.POINT_SLIPS.prepare("SELECT bytes FROM slip_usage WHERE id = 1").first()]);
   return c.json({ status: "ok" });
 });
 
